@@ -2,6 +2,8 @@
 
 ## 0.2.0 development preview
 
+- Portable change-review handoff containing both metadata snapshots and derived impact summary, pending-human-review status, local consistency verification, read-only receiver view, and CLI roundtrip. No silent replacement or approval.
+
 - Explicit comma/semicolon selector for local Excel CSV exports, including UTF-8 BOM and quoted punctuation; changing the separator invalidates the preview without modifying the workspace.
 - Explicit CSV column mapping and validated preview before replacing the workspace; stable IDs required, duplicate external codes remain separate, no guessed identity or automatic merge.
 - Two fictional different-header CSV examples, EN/RU controls and regression tests.

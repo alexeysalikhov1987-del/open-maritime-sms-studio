@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const S=globalThis.SMS,$=id=>document.getElementById(id),el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
-let lang='en',p=S.demo(),tab='findings',editId=null,impactMode='topic',impactKey='ISM-8',lastImpact=null,baseline=null,baselineName='';
+let lang='en',p=S.demo(),tab='findings',editId=null,impactMode='topic',impactKey='ISM-8',lastImpact=null,baseline=null,baselineName='',openedHandoff=null,handoffName='';
 const tr=(en,ru)=>lang==='ru'?ru:en, label=(en,ru)=>tr(en,ru);
 const names={
 'cycle-link':['Cyclic dependency','Циклическая связь'],'scope':['Unresolved applicability','Область применения не уточнена'],'unmapped':['Unmapped topic','Нет связи с темой'],'duplicate-code':['Duplicate code','Повтор кода'],'missing-code':['Missing code','Нет кода'],'possible-overlap':['Possible overlap','Возможное дублирование'],'missing-owner':['Missing owner','Нет ответственного'],'missing-record':['Missing evidence reference','Нет ссылки на подтверждение'],'missing-revision':['Missing revision','Нет редакции'],'unmapped-document':['Unmapped document','Документ без связи'],'unknown-reference':['Unknown topic','Неизвестная тема'],'out-of-profile':['Outside selected profile','Вне выбранного профиля'],'broken-link':['Broken dependency','Разорванная связь'],'archived-link':['Archived dependency','Ссылка на архив'],'self-link':['Self-reference','Ссылка на себя'],'stale':['Review date passed','Срок пересмотра прошёл'],'missing-review':['Missing review record','Нет записи проверки'],'unknown-status':['Unknown status','Статус неизвестен']
@@ -42,18 +42,35 @@ function matrixView(){const w=wrap(tr('Candidate topic map','Карта пред
 function impactView(){const w=wrap(tr('Change impact explorer','Анализ влияния изменений'),tr('Choose a topic or a document being changed. The tool follows explicit reverse dependencies, including indirect links. Unknown or absent mappings require manual investigation. No revisions are applied.','Выберите изменяемую тему или документ. Программа проследит явные обратные связи, включая косвенные. Отсутствующие связи нужно исследовать вручную. Редакции не меняются.'));const g=el('div',undefined,'grid');w.append(g);const mode=field(g,tr('Change type','Тип изменения'),select('mode',[['topic',tr('Topic / requirement','Тема / требование')],['document',tr('Document','Документ')]],impactMode));const choose=field(g,tr('Changed item','Изменившаяся запись'),select('key',impactMode==='topic'?S.catalog.map(r=>[r.id,r.id+' '+tr(r.en,r.ru)]):p.documents.map(d=>[d.id,d.code+' '+d.title]),impactKey));if(!choose.value&&choose.options.length)choose.selectedIndex=0;impactKey=choose.value;mode.onchange=()=>{impactMode=mode.value;render();};choose.onchange=()=>{impactKey=choose.value;draw();};const out=el('div');w.append(out);function draw(){out.replaceChildren();const rows=impactMode==='topic'?S.impact(p,impactKey):S.documentImpact(p,impactKey);lastImpact=rows;out.append(el('p',tr('Potentially affected documents: ','Потенциально затронутые документы: ')+rows.length));table(out,[tr('Depth','Уровень'),tr('Document','Документ'),tr('Via ID','Через ID'),tr('Owner','Ответственный'),tr('Evidence reference','Подтверждение')],rows.map(d=>[d.depth,d.code+' '+d.title,d.via||tr('Direct','Прямое'),d.owner||'—',d.record||'—']));out.append(btn(tr('Export impact JSON','Экспорт влияния JSON'),()=>download('sms-impact.json',JSON.stringify({mode:impactMode,changed:impactKey,warning:'Candidate impact only; verify missing mappings and applicability.',documents:rows},null,2),'application/json')));}draw();}
 function compareView(){
  const w=wrap(tr('Compare register versions','Сравнение редакций реестра'),tr('Load an earlier JSON workspace as a baseline. Changes are matched by stable internal ID, not by title or code. The current workspace is never overwritten.','Загрузите более ранний JSON-проект. Записи сравниваются по постоянному внутреннему ID, а не по названию или коду. Текущий проект не перезаписывается.'));
- const actions=el('div',undefined,'actions'),file=el('input');file.type='file';file.accept='.json,application/json';file.id='baselineFile';file.hidden=true;w.append(actions,file);
- actions.append(btn(tr('Load earlier JSON','Загрузить прежний JSON'),()=>file.click(),'primary'));
+ const actions=el('div',undefined,'actions'),file=el('input'),handoffFile=el('input');
+ file.type=handoffFile.type='file';file.accept=handoffFile.accept='.json,application/json';file.id='baselineFile';handoffFile.id='handoffFile';file.hidden=handoffFile.hidden=true;w.append(actions,file,handoffFile);
+ actions.append(btn(tr('Open review handoff','Открыть пакет проверки'),()=>handoffFile.click()));
+ handoffFile.onchange=async()=>{
+  const f=handoffFile.files[0];handoffFile.value='';if(!f)return;
+  try{
+   if(f.size>S.handoffLimit)throw Error(tr('Maximum handoff size 8 MB','Максимальный размер пакета 8 МБ'));
+   const next=S.readHandoff(JSON.parse(await f.text()));
+   openedHandoff=next;handoffName=f.name;render();say(tr('Handoff verified against its two snapshots; opened read-only.','Пакет сверён с двумя снимками; открыт только для просмотра.'));
+  }catch(e){say(tr('Handoff rejected: ','Пакет отклонён: ')+e.message,true);}
+ };
+ if(!openedHandoff)actions.prepend(btn(tr('Load earlier JSON','Загрузить прежний JSON'),()=>file.click(),'primary'));
+ else actions.append(btn(tr('Return to my comparison','Вернуться к своему сравнению'),()=>{openedHandoff=null;handoffName='';render();say(tr('Returned to workspace comparison.','Возврат к сравнению своего проекта.'));},'primary'));
  file.onchange=async()=>{
   const f=file.files[0];file.value='';if(!f)return;
   try{if(f.size>2e6)throw Error(tr('Maximum size 2 MB','Максимум 2 МБ'));
    const next=S.validate(JSON.parse(await f.text()));baseline=next;baselineName=f.name;render();say(tr('Baseline loaded locally.','Прежняя версия загружена локально.'));
   }catch(e){say(tr('Baseline rejected: ','Прежняя версия отклонена: ')+e.message,true);}
  };
- if(!baseline){w.append(el('p',tr('No baseline loaded. Export JSON from the earlier version first.','Прежняя версия не загружена. Сначала экспортируйте её в JSON.')));return;}
- actions.append(btn(tr('Clear baseline','Очистить прежнюю версию'),()=>{baseline=null;baselineName='';render();}));
- w.append(el('p',tr('Baseline: ','Прежняя версия: ')+baselineName+' · '+baseline.profile.name+' → '+p.profile.name));
- const result=S.compareRegisters(baseline,p),counts={added:0,removed:0,changed:0};
+ const earlier=openedHandoff?openedHandoff.before:baseline,current=openedHandoff?openedHandoff.after:p;
+ if(!earlier){w.append(el('p',tr('No baseline loaded. Export JSON from the earlier version first.','Прежняя версия не загружена. Сначала экспортируйте её в JSON.')));return;}
+ if(openedHandoff){
+  w.append(el('p',tr('Pending human review · read-only handoff. Your existing workspace and baseline are unchanged; toolbar exports still refer to your own workspace. Summary consistency is checked, not authorship or approval.','Ожидает ручной проверки · пакет только для просмотра. Ваш проект и прежний снимок не изменены; экспорт панели относится к вашему проекту. Проверена согласованность сводки, а не авторство или утверждение.'),'notice'));
+  w.append(el('p',tr('Handoff: ','Пакет: ')+handoffName+' · '+earlier.profile.name+' → '+current.profile.name));
+ }else{
+  actions.append(btn(tr('Clear baseline','Очистить прежнюю версию'),()=>{baseline=null;baselineName='';render();}));
+  w.append(el('p',tr('Baseline: ','Прежняя версия: ')+baselineName+' · '+earlier.profile.name+' → '+current.profile.name));
+ }
+ const result=S.compareRegisters(earlier,current),counts={added:0,removed:0,changed:0};
  for(const c of result.changes)counts[c.kind]++;
  w.append(el('p',tr('Changed records: ','Изменено записей: ')+counts.changed+' · '+tr('Added: ','Добавлено: ')+counts.added+' · '+tr('Removed: ','Отсутствуют: ')+counts.removed));
  if(result.scopeReviewRequired)w.append(el('p',tr('Fleet scope changed. Reassess the complete active register and applicable requirements separately.','Область флота изменилась. Отдельно проверьте весь действующий реестр и применимые требования.'),'notice'));
@@ -70,7 +87,13 @@ function compareView(){
  w.append(el('p',tr('Earlier and current dependency graphs are traversed independently. Missing links, different IDs and profile changes require manual review.','Прежние и текущие связи исследуются отдельно. Отсутствующие связи, разные ID и изменения профиля требуют ручной проверки.'),'muted'));
  const path=x=>x?x.depth===0?tr('Direct','Прямое'):x.depth+' · '+tr('via ','через ')+x.via:'—';
  table(w,[tr('Document','Документ'),tr('Owner','Ответственный'),tr('Earlier path','Прежняя связь'),tr('Current path','Текущая связь')],result.impact.map(x=>[x.id+' · '+x.code+' '+x.title,x.owner||'—',path(x.previous),path(x.current)]));
- w.append(btn(tr('Export comparison JSON','Экспорт сравнения JSON'),()=>download('sms-version-comparison.json',JSON.stringify(result,null,2),'application/json')));
+ const exports=el('div',undefined,'actions');
+ exports.append(btn(tr('Export comparison JSON','Экспорт сравнения JSON'),()=>download('sms-version-comparison.json',JSON.stringify(result,null,2),'application/json')),
+  btn(tr('Export review handoff','Экспорт пакета проверки'),()=>{
+   try{download('sms-review-handoff.json',JSON.stringify(S.createHandoff(earlier,current),null,2),'application/json');say(tr('Review handoff exported; verify permission before sharing.','Пакет проверки сохранён; перед передачей проверьте разрешение.'));}
+   catch(e){say(tr('Handoff export rejected: ','Экспорт пакета отклонён: ')+e.message,true);}
+  },'primary'));
+ w.append(exports,el('p',tr('A handoff contains both complete metadata snapshots, including notes and owner names. Share only through your authorised channels; use fictional data in public pilots.','Пакет содержит два полных снимка метаданных, включая заметки и имена ответственных. Передавайте только по разрешённым каналам; для публичного теста используйте вымышленные данные.'),'muted'));
 }
 $('lang').onclick=()=>{lang=lang==='en'?'ru':'en';render();};
 function openCSVMapping(txt,filename){

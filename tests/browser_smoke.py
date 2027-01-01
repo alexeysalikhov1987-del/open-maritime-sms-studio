@@ -99,6 +99,54 @@ with sync_playwright() as pw:
         mapped=json.loads((Path(tmp)/'mapped-compare.json').read_text())
         assert [(d['id'],d['kind']) for d in mapped['changes']]==[('A12','changed'),('C99','removed'),('D44','added')]
         assert mapped['changes'][0]['fields']==[{'field':'revision','before':'1','after':'2'}]
+        # Portable handoff transfers both snapshots, but never replaces the receiving workspace.
+        with page.expect_download() as save:
+            page.get_by_role('button',name='Export review handoff').click()
+        handoff=Path(tmp)/'handoff.json'
+        save.value.save_as(handoff)
+        payload=json.loads(handoff.read_text())
+        assert payload['reviewStatus']=='pending-human-review'
+        assert [(d['id'],d['kind']) for d in payload['summary']['changes']]==[('A12','changed'),('C99','removed'),('D44','added')]
+        receiver=browser.new_page(viewport={'width':390,'height':844},accept_downloads=True)
+        receiver.on('pageerror',lambda e:errors.append(str(e)))
+        receiver.on('request',lambda r:requests.append(r.url))
+        receiver.goto((root/'index.html').as_uri())
+        with receiver.expect_download() as save:
+            receiver.get_by_role('button',name='JSON ↓').click()
+        recipient_before=Path(tmp)/'recipient-before.json'
+        save.value.save_as(recipient_before)
+        receiver.get_by_role('button',name='Compare versions',exact=True).click()
+        receiver.locator('#handoffFile').set_input_files(str(handoff))
+        expect(receiver.get_by_text('Pending human review',exact=False)).to_have_count(1)
+        expect(receiver.get_by_text('Changed records: 1',exact=False)).to_have_count(1)
+        assert receiver.get_by_text('A12 · Fictional plan',exact=True).count()>0
+        assert receiver.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+        with receiver.expect_download() as save:
+            receiver.get_by_role('button',name='Export comparison JSON').click()
+        recipient_diff=Path(tmp)/'recipient-diff.json'
+        save.value.save_as(recipient_diff)
+        assert json.loads(recipient_diff.read_text())==mapped
+        with receiver.expect_download() as save:
+            receiver.get_by_role('button',name='JSON ↓').click()
+        recipient_after=Path(tmp)/'recipient-after.json'
+        save.value.save_as(recipient_after)
+        assert recipient_before.read_bytes()==recipient_after.read_bytes()
+        bad=Path(tmp)/'bad-handoff.json'
+        payload['summary']['changes']=[]
+        bad.write_text(json.dumps(payload))
+        receiver.locator('#handoffFile').set_input_files(str(bad))
+        expect(receiver.get_by_text('Handoff rejected:',exact=False)).to_have_count(1)
+        expect(receiver.get_by_text('Changed records: 1',exact=False)).to_have_count(1)
+        receiver.get_by_role('button',name='RU').click()
+        expect(receiver.get_by_text('Ожидает ручной проверки',exact=False)).to_have_count(1)
+        receiver.get_by_role('button',name='Вернуться к своему сравнению').click()
+        expect(receiver.get_by_text('Прежняя версия не загружена.',exact=False)).to_have_count(1)
+        with receiver.expect_download() as save:
+            receiver.get_by_role('button',name='JSON ↓').click()
+        recipient_returned=Path(tmp)/'recipient-returned.json'
+        save.value.save_as(recipient_returned)
+        assert recipient_before.read_bytes()==recipient_returned.read_bytes()
+        receiver.close()
         page.get_by_role('button',name='RU').click()
         page.locator('#importFile').set_input_files(str(second))
         expect(page.get_by_role('dialog',name='Сопоставление столбцов CSV')).to_be_visible()
@@ -170,4 +218,4 @@ with sync_playwright() as pw:
     assert not errors, errors
     assert all(not r.startswith(('http://','https://')) for r in requests),requests
     browser.close()
-print('Browser smoke: build, edit, import, reject invalid input, export, impact, compare versions, mapped CSV, explicit Excel RU separator, RU, mobile, zero HTTP requests — PASS')
+print('Browser smoke: build, edit, import, reject invalid input, export, impact, compare versions, mapped CSV, portable review handoff, explicit Excel RU separator, RU, mobile, zero HTTP requests — PASS')

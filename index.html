@@ -111,6 +111,37 @@ function compareRegisters(before,after){
  });
  return {schema:1,warning:'Metadata differences and candidate impact only. Verify identity, applicability and missing dependencies.',profileChanges,scopeReviewRequired:profileChanges.some(c=>c.field!=='name'),changes,impact};
 }
+// Portable review envelope. Its summary is derived, not a signature or approval.
+const handoffLimit=8000000;
+function checkHandoffSize(value){
+ if(new TextEncoder().encode(JSON.stringify(value,null,2)+'\n').length>handoffLimit)throw Error('Handoff exceeds 8 MB size limit');
+}
+function createHandoff(before,after){
+ before=validate(before);after=validate(after);
+ const envelope={kind:'sms-change-review',schema:1,reviewStatus:'pending-human-review',before,after};
+ checkHandoffSize(envelope);
+ const diff=compareRegisters(before,after);
+ envelope.summary={
+  profileChanges:diff.profileChanges,scopeReviewRequired:diff.scopeReviewRequired,
+  changes:diff.changes.map(c=>({id:c.id,kind:c.kind,fields:c.fields.map(f=>f.field)})),impact:diff.impact
+ };
+ checkHandoffSize(envelope);
+ return envelope;
+}
+// Compare against the known shape, not untrusted arbitrary nested properties.
+function equalJSON(actual,expected){
+ if(expected===null||typeof expected!=='object')return actual===expected;
+ if(!actual||typeof actual!=='object'||Array.isArray(actual)!==Array.isArray(expected))return false;
+ const keys=Object.keys(expected);
+ return Object.keys(actual).length===keys.length&&keys.every(k=>Object.hasOwn(actual,k)&&equalJSON(actual[k],expected[k]));
+}
+function readHandoff(data){
+ if(!data||data.kind!=='sms-change-review'||data.schema!==1)throw Error('Invalid review handoff');
+ if(data.reviewStatus!=='pending-human-review')throw Error('Invalid handoff review status');
+ const verified=createHandoff(data.before,data.after);
+ if(!equalJSON(data.summary,verified.summary))throw Error('Handoff summary does not match the two snapshots');
+ return verified;
+}
 const quote=v=>'"'+String(v).replace(/"/g,'""')+'"';
 function csv(p){p=validate(p);return [fields.join(','),...p.documents.map(d=>fields.map(k=>{let v=Array.isArray(d[k])?d[k].join(';'):d[k];if(/^[\s\uFEFF]*[=+@-]/.test(v)||/^[\t\r\n]/.test(v))v="'"+v;return quote(v);}).join(','))].join('\r\n');}
 function parseCSV(s,separator=','){if(![',',';'].includes(separator))throw Error('Unsupported CSV separator');if(typeof s!=='string'||s.length>2e6)throw Error('CSV too large');s=s.replace(/^\uFEFF/,'');let rows=[],row=[],v='',q=false,after=false;const end=()=>{row.push(v);v='';after=false;};for(let i=0;i<s.length;i++){const ch=s[i];if(q){if(ch==='"'){if(s[i+1]==='"'){v+='"';i++;}else{q=false;after=true;}}else v+=ch;continue;}if(ch===separator){end();continue;}if(ch==='\n'||ch==='\r'){if(ch==='\r'&&s[i+1]==='\n')i++;end();rows.push(row);row=[];continue;}if(after)throw Error('Unexpected content after closing quote');if(ch==='"'){if(v)throw Error('Unexpected quote');q=true;continue;}v+=ch;}if(q)throw Error('Unclosed quote');if(v||row.length||after){end();rows.push(row);}return rows;}
@@ -121,12 +152,12 @@ function mapCSV(s,p,mapping,separator=','){const {headers,data}=csvTable(s,separ
 function readCSV(s,p){const rows=parseCSV(s),head=rows.shift();if(!head||!['id','code','title'].every(k=>head.includes(k))||new Set(head).size!==head.length||head.some(k=>!fields.includes(k)))throw Error('CSV requires id, code, title and supported unique headers');return validate({schema:1,profile:p,documents:rows.filter(r=>r.some(v=>v!=='')).map(row=>{if(row.length!==head.length)throw Error('CSV row width mismatch');const raw=Object.fromEntries(head.map((k,i)=>[k,row[i]]));return Object.fromEntries(fields.map(k=>[k,['requirements','dependsOn'].includes(k)?(raw[k]||'').split(';').map(t=>t.trim()).filter(Boolean):raw[k]||(k==='status'?'unknown':'')]));})});}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function report(p){p=validate(p);return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SMS review report</title><style>body{font:15px system-ui;margin:32px;color:#162d3e}table{border-collapse:collapse;width:100%}td,th{padding:7px;border:1px solid #ccd;text-align:left;overflow-wrap:anywhere}h1{color:#17475a}</style><h1>SMS metadata review: '+esc(p.profile.name)+'</h1><p>Candidate topics only. Not a compliance assessment or approved operating procedure. Verify applicability and current source editions.</p><h2>Profile</h2><p>'+esc([p.profile.flag,p.profile.vessel,p.profile.area,p.profile.scope,...p.profile.operations].join(' | '))+'</p><h2>Findings</h2><table><tr><th>Kind</th><th>Item</th><th>Detail</th></tr>'+audit(p).map(f=>'<tr><td>'+esc(f.kind)+'</td><td>'+esc(f.id)+'</td><td>'+esc(f.detail)+'</td></tr>').join('')+'</table><h2>Register</h2><table><tr><th>Code</th><th>Title</th><th>Owner</th><th>Evidence</th><th>Topics</th><th>Dependencies</th></tr>'+p.documents.map(d=>'<tr>'+[d.code,d.title,d.owner,d.record,d.requirements.join(', '),d.dependsOn.join(', ')].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</table><p>Source pointer: '+esc(source)+'</p></html>';}
-return {catalog,operations,fields,profile,validate,build,demo,matrix,audit,impact,documentImpact,profileImpact,compareRegisters,csv,readCSV,inspectCSV,mapCSV,report,esc};
+return {catalog,operations,fields,profile,validate,build,demo,matrix,audit,impact,documentImpact,profileImpact,compareRegisters,createHandoff,readHandoff,handoffLimit,csv,readCSV,inspectCSV,mapCSV,report,esc};
 });
 </script><script>'use strict';
 (()=>{
 const S=globalThis.SMS,$=id=>document.getElementById(id),el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
-let lang='en',p=S.demo(),tab='findings',editId=null,impactMode='topic',impactKey='ISM-8',lastImpact=null,baseline=null,baselineName='';
+let lang='en',p=S.demo(),tab='findings',editId=null,impactMode='topic',impactKey='ISM-8',lastImpact=null,baseline=null,baselineName='',openedHandoff=null,handoffName='';
 const tr=(en,ru)=>lang==='ru'?ru:en, label=(en,ru)=>tr(en,ru);
 const names={
 'cycle-link':['Cyclic dependency','Циклическая связь'],'scope':['Unresolved applicability','Область применения не уточнена'],'unmapped':['Unmapped topic','Нет связи с темой'],'duplicate-code':['Duplicate code','Повтор кода'],'missing-code':['Missing code','Нет кода'],'possible-overlap':['Possible overlap','Возможное дублирование'],'missing-owner':['Missing owner','Нет ответственного'],'missing-record':['Missing evidence reference','Нет ссылки на подтверждение'],'missing-revision':['Missing revision','Нет редакции'],'unmapped-document':['Unmapped document','Документ без связи'],'unknown-reference':['Unknown topic','Неизвестная тема'],'out-of-profile':['Outside selected profile','Вне выбранного профиля'],'broken-link':['Broken dependency','Разорванная связь'],'archived-link':['Archived dependency','Ссылка на архив'],'self-link':['Self-reference','Ссылка на себя'],'stale':['Review date passed','Срок пересмотра прошёл'],'missing-review':['Missing review record','Нет записи проверки'],'unknown-status':['Unknown status','Статус неизвестен']
@@ -167,18 +198,35 @@ function matrixView(){const w=wrap(tr('Candidate topic map','Карта пред
 function impactView(){const w=wrap(tr('Change impact explorer','Анализ влияния изменений'),tr('Choose a topic or a document being changed. The tool follows explicit reverse dependencies, including indirect links. Unknown or absent mappings require manual investigation. No revisions are applied.','Выберите изменяемую тему или документ. Программа проследит явные обратные связи, включая косвенные. Отсутствующие связи нужно исследовать вручную. Редакции не меняются.'));const g=el('div',undefined,'grid');w.append(g);const mode=field(g,tr('Change type','Тип изменения'),select('mode',[['topic',tr('Topic / requirement','Тема / требование')],['document',tr('Document','Документ')]],impactMode));const choose=field(g,tr('Changed item','Изменившаяся запись'),select('key',impactMode==='topic'?S.catalog.map(r=>[r.id,r.id+' '+tr(r.en,r.ru)]):p.documents.map(d=>[d.id,d.code+' '+d.title]),impactKey));if(!choose.value&&choose.options.length)choose.selectedIndex=0;impactKey=choose.value;mode.onchange=()=>{impactMode=mode.value;render();};choose.onchange=()=>{impactKey=choose.value;draw();};const out=el('div');w.append(out);function draw(){out.replaceChildren();const rows=impactMode==='topic'?S.impact(p,impactKey):S.documentImpact(p,impactKey);lastImpact=rows;out.append(el('p',tr('Potentially affected documents: ','Потенциально затронутые документы: ')+rows.length));table(out,[tr('Depth','Уровень'),tr('Document','Документ'),tr('Via ID','Через ID'),tr('Owner','Ответственный'),tr('Evidence reference','Подтверждение')],rows.map(d=>[d.depth,d.code+' '+d.title,d.via||tr('Direct','Прямое'),d.owner||'—',d.record||'—']));out.append(btn(tr('Export impact JSON','Экспорт влияния JSON'),()=>download('sms-impact.json',JSON.stringify({mode:impactMode,changed:impactKey,warning:'Candidate impact only; verify missing mappings and applicability.',documents:rows},null,2),'application/json')));}draw();}
 function compareView(){
  const w=wrap(tr('Compare register versions','Сравнение редакций реестра'),tr('Load an earlier JSON workspace as a baseline. Changes are matched by stable internal ID, not by title or code. The current workspace is never overwritten.','Загрузите более ранний JSON-проект. Записи сравниваются по постоянному внутреннему ID, а не по названию или коду. Текущий проект не перезаписывается.'));
- const actions=el('div',undefined,'actions'),file=el('input');file.type='file';file.accept='.json,application/json';file.id='baselineFile';file.hidden=true;w.append(actions,file);
- actions.append(btn(tr('Load earlier JSON','Загрузить прежний JSON'),()=>file.click(),'primary'));
+ const actions=el('div',undefined,'actions'),file=el('input'),handoffFile=el('input');
+ file.type=handoffFile.type='file';file.accept=handoffFile.accept='.json,application/json';file.id='baselineFile';handoffFile.id='handoffFile';file.hidden=handoffFile.hidden=true;w.append(actions,file,handoffFile);
+ actions.append(btn(tr('Open review handoff','Открыть пакет проверки'),()=>handoffFile.click()));
+ handoffFile.onchange=async()=>{
+  const f=handoffFile.files[0];handoffFile.value='';if(!f)return;
+  try{
+   if(f.size>S.handoffLimit)throw Error(tr('Maximum handoff size 8 MB','Максимальный размер пакета 8 МБ'));
+   const next=S.readHandoff(JSON.parse(await f.text()));
+   openedHandoff=next;handoffName=f.name;render();say(tr('Handoff verified against its two snapshots; opened read-only.','Пакет сверён с двумя снимками; открыт только для просмотра.'));
+  }catch(e){say(tr('Handoff rejected: ','Пакет отклонён: ')+e.message,true);}
+ };
+ if(!openedHandoff)actions.prepend(btn(tr('Load earlier JSON','Загрузить прежний JSON'),()=>file.click(),'primary'));
+ else actions.append(btn(tr('Return to my comparison','Вернуться к своему сравнению'),()=>{openedHandoff=null;handoffName='';render();say(tr('Returned to workspace comparison.','Возврат к сравнению своего проекта.'));},'primary'));
  file.onchange=async()=>{
   const f=file.files[0];file.value='';if(!f)return;
   try{if(f.size>2e6)throw Error(tr('Maximum size 2 MB','Максимум 2 МБ'));
    const next=S.validate(JSON.parse(await f.text()));baseline=next;baselineName=f.name;render();say(tr('Baseline loaded locally.','Прежняя версия загружена локально.'));
   }catch(e){say(tr('Baseline rejected: ','Прежняя версия отклонена: ')+e.message,true);}
  };
- if(!baseline){w.append(el('p',tr('No baseline loaded. Export JSON from the earlier version first.','Прежняя версия не загружена. Сначала экспортируйте её в JSON.')));return;}
- actions.append(btn(tr('Clear baseline','Очистить прежнюю версию'),()=>{baseline=null;baselineName='';render();}));
- w.append(el('p',tr('Baseline: ','Прежняя версия: ')+baselineName+' · '+baseline.profile.name+' → '+p.profile.name));
- const result=S.compareRegisters(baseline,p),counts={added:0,removed:0,changed:0};
+ const earlier=openedHandoff?openedHandoff.before:baseline,current=openedHandoff?openedHandoff.after:p;
+ if(!earlier){w.append(el('p',tr('No baseline loaded. Export JSON from the earlier version first.','Прежняя версия не загружена. Сначала экспортируйте её в JSON.')));return;}
+ if(openedHandoff){
+  w.append(el('p',tr('Pending human review · read-only handoff. Your existing workspace and baseline are unchanged; toolbar exports still refer to your own workspace. Summary consistency is checked, not authorship or approval.','Ожидает ручной проверки · пакет только для просмотра. Ваш проект и прежний снимок не изменены; экспорт панели относится к вашему проекту. Проверена согласованность сводки, а не авторство или утверждение.'),'notice'));
+  w.append(el('p',tr('Handoff: ','Пакет: ')+handoffName+' · '+earlier.profile.name+' → '+current.profile.name));
+ }else{
+  actions.append(btn(tr('Clear baseline','Очистить прежнюю версию'),()=>{baseline=null;baselineName='';render();}));
+  w.append(el('p',tr('Baseline: ','Прежняя версия: ')+baselineName+' · '+earlier.profile.name+' → '+current.profile.name));
+ }
+ const result=S.compareRegisters(earlier,current),counts={added:0,removed:0,changed:0};
  for(const c of result.changes)counts[c.kind]++;
  w.append(el('p',tr('Changed records: ','Изменено записей: ')+counts.changed+' · '+tr('Added: ','Добавлено: ')+counts.added+' · '+tr('Removed: ','Отсутствуют: ')+counts.removed));
  if(result.scopeReviewRequired)w.append(el('p',tr('Fleet scope changed. Reassess the complete active register and applicable requirements separately.','Область флота изменилась. Отдельно проверьте весь действующий реестр и применимые требования.'),'notice'));
@@ -195,7 +243,13 @@ function compareView(){
  w.append(el('p',tr('Earlier and current dependency graphs are traversed independently. Missing links, different IDs and profile changes require manual review.','Прежние и текущие связи исследуются отдельно. Отсутствующие связи, разные ID и изменения профиля требуют ручной проверки.'),'muted'));
  const path=x=>x?x.depth===0?tr('Direct','Прямое'):x.depth+' · '+tr('via ','через ')+x.via:'—';
  table(w,[tr('Document','Документ'),tr('Owner','Ответственный'),tr('Earlier path','Прежняя связь'),tr('Current path','Текущая связь')],result.impact.map(x=>[x.id+' · '+x.code+' '+x.title,x.owner||'—',path(x.previous),path(x.current)]));
- w.append(btn(tr('Export comparison JSON','Экспорт сравнения JSON'),()=>download('sms-version-comparison.json',JSON.stringify(result,null,2),'application/json')));
+ const exports=el('div',undefined,'actions');
+ exports.append(btn(tr('Export comparison JSON','Экспорт сравнения JSON'),()=>download('sms-version-comparison.json',JSON.stringify(result,null,2),'application/json')),
+  btn(tr('Export review handoff','Экспорт пакета проверки'),()=>{
+   try{download('sms-review-handoff.json',JSON.stringify(S.createHandoff(earlier,current),null,2),'application/json');say(tr('Review handoff exported; verify permission before sharing.','Пакет проверки сохранён; перед передачей проверьте разрешение.'));}
+   catch(e){say(tr('Handoff export rejected: ','Экспорт пакета отклонён: ')+e.message,true);}
+  },'primary'));
+ w.append(exports,el('p',tr('A handoff contains both complete metadata snapshots, including notes and owner names. Share only through your authorised channels; use fictional data in public pilots.','Пакет содержит два полных снимка метаданных, включая заметки и имена ответственных. Передавайте только по разрешённым каналам; для публичного теста используйте вымышленные данные.'),'muted'));
 }
 $('lang').onclick=()=>{lang=lang==='en'?'ru':'en';render();};
 function openCSVMapping(txt,filename){

@@ -99,6 +99,37 @@ function compareRegisters(before,after){
  });
  return {schema:1,warning:'Metadata differences and candidate impact only. Verify identity, applicability and missing dependencies.',profileChanges,scopeReviewRequired:profileChanges.some(c=>c.field!=='name'),changes,impact};
 }
+// Portable review envelope. Its summary is derived, not a signature or approval.
+const handoffLimit=8000000;
+function checkHandoffSize(value){
+ if(new TextEncoder().encode(JSON.stringify(value,null,2)+'\n').length>handoffLimit)throw Error('Handoff exceeds 8 MB size limit');
+}
+function createHandoff(before,after){
+ before=validate(before);after=validate(after);
+ const envelope={kind:'sms-change-review',schema:1,reviewStatus:'pending-human-review',before,after};
+ checkHandoffSize(envelope);
+ const diff=compareRegisters(before,after);
+ envelope.summary={
+  profileChanges:diff.profileChanges,scopeReviewRequired:diff.scopeReviewRequired,
+  changes:diff.changes.map(c=>({id:c.id,kind:c.kind,fields:c.fields.map(f=>f.field)})),impact:diff.impact
+ };
+ checkHandoffSize(envelope);
+ return envelope;
+}
+// Compare against the known shape, not untrusted arbitrary nested properties.
+function equalJSON(actual,expected){
+ if(expected===null||typeof expected!=='object')return actual===expected;
+ if(!actual||typeof actual!=='object'||Array.isArray(actual)!==Array.isArray(expected))return false;
+ const keys=Object.keys(expected);
+ return Object.keys(actual).length===keys.length&&keys.every(k=>Object.hasOwn(actual,k)&&equalJSON(actual[k],expected[k]));
+}
+function readHandoff(data){
+ if(!data||data.kind!=='sms-change-review'||data.schema!==1)throw Error('Invalid review handoff');
+ if(data.reviewStatus!=='pending-human-review')throw Error('Invalid handoff review status');
+ const verified=createHandoff(data.before,data.after);
+ if(!equalJSON(data.summary,verified.summary))throw Error('Handoff summary does not match the two snapshots');
+ return verified;
+}
 const quote=v=>'"'+String(v).replace(/"/g,'""')+'"';
 function csv(p){p=validate(p);return [fields.join(','),...p.documents.map(d=>fields.map(k=>{let v=Array.isArray(d[k])?d[k].join(';'):d[k];if(/^[\s\uFEFF]*[=+@-]/.test(v)||/^[\t\r\n]/.test(v))v="'"+v;return quote(v);}).join(','))].join('\r\n');}
 function parseCSV(s,separator=','){if(![',',';'].includes(separator))throw Error('Unsupported CSV separator');if(typeof s!=='string'||s.length>2e6)throw Error('CSV too large');s=s.replace(/^\uFEFF/,'');let rows=[],row=[],v='',q=false,after=false;const end=()=>{row.push(v);v='';after=false;};for(let i=0;i<s.length;i++){const ch=s[i];if(q){if(ch==='"'){if(s[i+1]==='"'){v+='"';i++;}else{q=false;after=true;}}else v+=ch;continue;}if(ch===separator){end();continue;}if(ch==='\n'||ch==='\r'){if(ch==='\r'&&s[i+1]==='\n')i++;end();rows.push(row);row=[];continue;}if(after)throw Error('Unexpected content after closing quote');if(ch==='"'){if(v)throw Error('Unexpected quote');q=true;continue;}v+=ch;}if(q)throw Error('Unclosed quote');if(v||row.length||after){end();rows.push(row);}return rows;}
@@ -109,5 +140,5 @@ function mapCSV(s,p,mapping,separator=','){const {headers,data}=csvTable(s,separ
 function readCSV(s,p){const rows=parseCSV(s),head=rows.shift();if(!head||!['id','code','title'].every(k=>head.includes(k))||new Set(head).size!==head.length||head.some(k=>!fields.includes(k)))throw Error('CSV requires id, code, title and supported unique headers');return validate({schema:1,profile:p,documents:rows.filter(r=>r.some(v=>v!=='')).map(row=>{if(row.length!==head.length)throw Error('CSV row width mismatch');const raw=Object.fromEntries(head.map((k,i)=>[k,row[i]]));return Object.fromEntries(fields.map(k=>[k,['requirements','dependsOn'].includes(k)?(raw[k]||'').split(';').map(t=>t.trim()).filter(Boolean):raw[k]||(k==='status'?'unknown':'')]));})});}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function report(p){p=validate(p);return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SMS review report</title><style>body{font:15px system-ui;margin:32px;color:#162d3e}table{border-collapse:collapse;width:100%}td,th{padding:7px;border:1px solid #ccd;text-align:left;overflow-wrap:anywhere}h1{color:#17475a}</style><h1>SMS metadata review: '+esc(p.profile.name)+'</h1><p>Candidate topics only. Not a compliance assessment or approved operating procedure. Verify applicability and current source editions.</p><h2>Profile</h2><p>'+esc([p.profile.flag,p.profile.vessel,p.profile.area,p.profile.scope,...p.profile.operations].join(' | '))+'</p><h2>Findings</h2><table><tr><th>Kind</th><th>Item</th><th>Detail</th></tr>'+audit(p).map(f=>'<tr><td>'+esc(f.kind)+'</td><td>'+esc(f.id)+'</td><td>'+esc(f.detail)+'</td></tr>').join('')+'</table><h2>Register</h2><table><tr><th>Code</th><th>Title</th><th>Owner</th><th>Evidence</th><th>Topics</th><th>Dependencies</th></tr>'+p.documents.map(d=>'<tr>'+[d.code,d.title,d.owner,d.record,d.requirements.join(', '),d.dependsOn.join(', ')].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</table><p>Source pointer: '+esc(source)+'</p></html>';}
-return {catalog,operations,fields,profile,validate,build,demo,matrix,audit,impact,documentImpact,profileImpact,compareRegisters,csv,readCSV,inspectCSV,mapCSV,report,esc};
+return {catalog,operations,fields,profile,validate,build,demo,matrix,audit,impact,documentImpact,profileImpact,compareRegisters,createHandoff,readHandoff,handoffLimit,csv,readCSV,inspectCSV,mapCSV,report,esc};
 });

@@ -119,3 +119,57 @@ test('wrong or unsupported CSV separator is rejected rather than guessing',()=>{
  a.throws(()=>C.mapCSV(s,profile,{id:0,code:1,title:2},','),/header/i);
  a.deepEqual(C.inspectCSV('Key,Ref,Title\nA12,D-01,Name').headers,['Key','Ref','Title']);
 });
+
+test('portable review contains both normalized snapshots, derived changes and pending human review',()=>{
+ const before=C.demo(),after=JSON.parse(JSON.stringify(before));
+ after.documents.find(d=>d.id==='D-08').revision='2';
+ after.documents=after.documents.filter(d=>d.id!=='D-07');
+ const saved=JSON.stringify({before,after});
+ const handoff=C.createHandoff(before,after);
+ a.equal(handoff.kind,'sms-change-review');
+ a.equal(handoff.reviewStatus,'pending-human-review');
+ a.deepEqual(handoff.before,before);a.deepEqual(handoff.after,after);
+ a.deepEqual(handoff.summary.changes,[{id:'D-07',kind:'removed',fields:[]},{id:'D-08',kind:'changed',fields:['revision']}]);
+ a.ok(handoff.summary.impact.some(d=>d.id==='D-09'&&d.owner));
+ a.deepEqual(C.readHandoff(JSON.parse(JSON.stringify(handoff))),handoff);
+ a.equal(JSON.stringify({before,after}),saved);
+ handoff.before.documents[0].title='Edited copy';
+ a.notEqual(before.documents[0].title,'Edited copy');
+});
+test('handoff refuses forged review status, stale summary and invalid snapshots',()=>{
+ const p=C.demo(), q=JSON.parse(JSON.stringify(p));
+ q.documents[0].revision='2';
+ const good=C.createHandoff(p,q), copy=()=>JSON.parse(JSON.stringify(good));
+ let h=copy();h.reviewStatus='approved';a.throws(()=>C.readHandoff(h),/review/i);
+ h=copy();h.summary.changes=[];a.throws(()=>C.readHandoff(h),/summary/i);
+ h=copy();h.after.documents[0].revision='1';a.throws(()=>C.readHandoff(h),/summary/i);
+ h=copy();h.before.documents.push(h.before.documents[0]);a.throws(()=>C.readHandoff(h),/ID/i);
+ a.throws(()=>C.readHandoff(C.compareRegisters(p,q)),/handoff/i);
+});
+test('handoff summary verification ignores JSON object key order but not missing impact',()=>{
+ const h=C.createHandoff(C.demo(),C.build(profile));
+ const reordered=JSON.parse(JSON.stringify(h));
+ reordered.summary=Object.fromEntries(Object.entries(reordered.summary).reverse());
+ a.deepEqual(C.readHandoff(reordered),h);
+ reordered.summary.impact.pop();a.throws(()=>C.readHandoff(reordered),/summary/i);
+});
+test('handoff rejects over-limit exports rather than creating files it cannot reopen',()=>{
+ const p=C.build(profile);
+ const doc=p.documents[0];
+ p.documents=Array.from({length:1100},(_,i)=>({...doc,id:'ID-'+i,notes:'x'.repeat(4096)}));
+ a.throws(()=>C.createHandoff(p,p),/size/i);
+});
+test('CLI roundtrips a review handoff and refuses inconsistent summary',()=>{
+ const cp=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+ const folder=fs.mkdtempSync(path.join(os.tmpdir(),'sms-handoff-'));
+ const cli=(...args)=>cp.spawnSync(process.execPath,[path.join(__dirname,'../cli.cjs'),...args],{encoding:'utf8'});
+ try{
+  const result=cli('handoff',path.join(__dirname,'../examples/fictional-fleet-earlier.json'),path.join(__dirname,'../examples/fictional-fleet.json'));
+  a.equal(result.status,0,result.stderr);
+  const h=JSON.parse(result.stdout),file=path.join(folder,'handoff.json');fs.writeFileSync(file,result.stdout);
+  const read=cli('review-handoff',file);a.equal(read.status,0,read.stderr);
+  a.deepEqual(JSON.parse(read.stdout),C.compareRegisters(h.before,h.after));
+  h.summary.changes=[];fs.writeFileSync(file,JSON.stringify(h));
+  a.notEqual(cli('review-handoff',file).status,0);
+ }finally{fs.rmSync(folder,{recursive:true,force:true});}
+});

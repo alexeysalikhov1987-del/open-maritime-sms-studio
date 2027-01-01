@@ -20,6 +20,14 @@ Open **Compare versions**, load an earlier exported JSON workspace, and review d
 
 No data is merged or overwritten. Identical IDs must refer to the same records; separately generated registers may require manual identity reconciliation. This is metadata comparison, not analysis of procedure text, regulatory changes or approvals. Export comparison JSON for human review.
 
+### Share a change-review handoff
+
+For a ship/shore document-control review, select **Export review handoff** after loading the two versions. The single JSON package contains both metadata snapshots, changed IDs and field names, responsible roles, candidate dependency paths and an explicit **pending human review** status. Send it only through approved company channels; it contains the complete metadata (including notes), is not encrypted, and must not be posted to a public issue.
+
+The recipient opens **Compare versions → Open review handoff** in the same version of the app. It recomputes comparison data from the included snapshots, rejects an inconsistent summary and shows the old/new values in a read-only view. Their own current workspace and baseline are untouched; the toolbar exports still refer to their own workspace. **Return to my comparison** closes the handoff. A matching summary is not a digital signature, proof of authorship, current revision, approval or regulatory compliance. Handoffs are limited to 8 MB.
+
+Try it using the included fictional earlier/current versions, send the resulting file to a separate browser session, and check that the receiving workspace is unchanged.
+
 ### Two workflows
 
 | New SMS | Existing SMS |
@@ -47,6 +55,8 @@ node build.cjs
 node cli.cjs demo > example.json
 node cli.cjs check example.json
 node cli.cjs compare examples/fictional-fleet-earlier.json examples/fictional-fleet.json
+node cli.cjs handoff examples/fictional-fleet-earlier.json examples/fictional-fleet.json > handoff.json
+node cli.cjs review-handoff handoff.json
 node cli.cjs impact example.json ISM-8
 node cli.cjs report example.json > review.html
 ```
