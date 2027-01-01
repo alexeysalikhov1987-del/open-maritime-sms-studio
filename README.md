@@ -55,6 +55,10 @@ Node 18+ is needed only for tests, CLI and rebuilding. The standalone HTML conta
 
 See [data contract](docs/data-contract.md), [source and scope](docs/sources.md), [Russian guide](docs/README.ru.md) and [roadmap](docs/roadmap.md). The included [fictional example](examples/fictional-fleet.json) is safe for demonstrations.
 
+## Help shape the product
+
+Try the [independent fictional-data pilot](https://github.com/alexeysalikhov1987-del/open-maritime-sms-studio/issues/1) using the latest **Code → Download ZIP** of the main branch. We welcome reproducible failures and honest feedback: which steps worked, what took time, and what would make this worth using. See the [product roadmap](docs/product-roadmap.md) and [contribution guidance](CONTRIBUTING.md).
+
 ## Safety, privacy and contributions
 
 No normative text is redistributed. Original metadata workflow and software are MIT-licensed; no rights are claimed over referenced standards. Do not contribute corporate documents or identifiable vessel/crew data. Verify applicability, editions and approvals with the relevant authority and qualified company personnel. No endorsement by IMO, flag administrations or classification societies is implied.
