@@ -2,6 +2,9 @@
 
 ## 0.2.0 development preview
 
+- Explicit CSV column mapping and validated preview before replacing the workspace; stable IDs required, duplicate external codes remain separate, no guessed identity or automatic merge.
+- Two fictional different-header CSV examples, EN/RU controls and regression tests.
+
 - Compare two validated metadata snapshots by internal ID, showing added, missing and changed records, old/new values and profile review warning.
 - Follow separate earlier/current dependency graphs, including broken references to removed roots.
 - Read-only comparison workspace, JSON result export, CLI compare command, fictional earlier fixture, bilingual UI and tests.

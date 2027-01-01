@@ -60,6 +60,55 @@ with sync_playwright() as pw:
         page.locator('#importFile').set_input_files(str(path))
         assert page.get_by_text('Import rejected:',exact=False).count()==1
         assert page.get_by_text('Duplicate code',exact=True).count()==1
+        # Map two fictional exports with different headers and repeated external codes.
+        first=Path(tmp)/'earlier.csv'
+        first.write_text('Record Key,Reference,Label,Version\nA12,D-01,Fictional plan,1\nB73,D-01,Fictional checklist,1\nC99,D-02,Fictional retired item,1')
+        page.locator('#importFile').set_input_files(str(first))
+        dlg=page.get_by_role('dialog',name='Map CSV columns')
+        assert dlg.is_visible()
+        assert dlg.get_by_role('button',name='Replace workspace').is_disabled()
+        dlg.get_by_role('button',name='Preview import').click()
+        assert dlg.get_by_text('Import rejected:',exact=False).count()==1
+        for key,index in {'id':'0','code':'1','title':'2','revision':'3'}.items():
+            dlg.locator(f'select[name=csv-{key}]').select_option(index)
+        dlg.get_by_role('button',name='Preview import').click()
+        assert dlg.get_by_text('Validated preview').count()==1
+        assert dlg.get_by_text('Duplicate code',exact=False).count()==1
+        dlg.locator('select[name=csv-id]').select_option('1')
+        assert dlg.get_by_role('button',name='Replace workspace').is_disabled()
+        dlg.locator('select[name=csv-id]').select_option('0')
+        dlg.get_by_role('button',name='Preview import').click()
+        dlg.get_by_role('button',name='Replace workspace').click()
+        with page.expect_download() as save:
+            page.get_by_role('button',name='JSON ↓').click()
+        prior=Path(tmp)/'mapped-before.json'
+        save.value.save_as(prior)
+        assert [d['id'] for d in json.loads(prior.read_text())['documents']]==['A12','B73','C99']
+        second=Path(tmp)/'current.csv'
+        second.write_text('Revision,Title,Doc Ref,Stable Key\n1,Fictional checklist,D-01,B73\n2,Fictional plan,D-01,A12\n1,Fictional new item,D-03,D44')
+        page.locator('#importFile').set_input_files(str(second))
+        for key,index in {'id':'3','code':'2','title':'1','revision':'0'}.items():
+            dlg.locator(f'select[name=csv-{key}]').select_option(index)
+        dlg.get_by_role('button',name='Preview import').click()
+        dlg.get_by_role('button',name='Replace workspace').click()
+        page.get_by_role('button',name='Compare versions',exact=True).click()
+        page.locator('#baselineFile').set_input_files(str(prior))
+        with page.expect_download() as comparison:
+            page.get_by_role('button',name='Export comparison JSON').click()
+        comparison.value.save_as(Path(tmp)/'mapped-compare.json')
+        mapped=json.loads((Path(tmp)/'mapped-compare.json').read_text())
+        assert [(d['id'],d['kind']) for d in mapped['changes']]==[('A12','changed'),('C99','removed'),('D44','added')]
+        assert mapped['changes'][0]['fields']==[{'field':'revision','before':'1','after':'2'}]
+        page.get_by_role('button',name='RU').click()
+        page.locator('#importFile').set_input_files(str(second))
+        assert page.get_by_role('dialog',name='Сопоставление столбцов CSV').is_visible()
+        page.set_viewport_size({'width':390,'height':844})
+        assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+        dialog_bounds=page.get_by_role('dialog',name='Сопоставление столбцов CSV').bounding_box()
+        assert dialog_bounds['width'] <= 390
+        page.screenshot(path=str(root.parent/'sms-studio-csv-mobile.png'),full_page=True)
+        page.get_by_role('button',name='Отмена',exact=True).click()
+        page.set_viewport_size({'width':1280,'height':900})
     page.reload()
     page.get_by_role('button',name='RU').click()
     assert page.get_by_role('heading',name='Замечания для проверки').count()==1
@@ -76,4 +125,4 @@ with sync_playwright() as pw:
     assert not errors, errors
     assert all(not r.startswith(('http://','https://')) for r in requests),requests
     browser.close()
-print('Browser smoke: build, edit, import, reject invalid input, export, impact, compare versions, RU, mobile, zero HTTP requests — PASS')
+print('Browser smoke: build, edit, import, reject invalid input, export, impact, compare versions, mapped CSV, RU, mobile, zero HTTP requests — PASS')

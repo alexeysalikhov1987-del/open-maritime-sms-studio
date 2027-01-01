@@ -75,3 +75,31 @@ test('removed root still flags unchanged active references in the current regist
  a.deepEqual(out.impact.find(x=>x.id==='D-12').previous,{depth:2,via:'D-09'});
  a.equal(out.impact.find(x=>x.id==='D-08').current,null);
 });
+
+test('mapped CSV comparison preserves explicit IDs across unfamiliar headers and duplicate external codes',()=>{
+ const earlier='Record Key,Reference,Label,Version\nA12,D-01,Fictional plan,1\nB73,D-01,Fictional checklist,1\nC99,D-02,Fictional retired item,1';
+ const current='Revision,Title,Doc Ref,Stable Key\n1,Fictional checklist,D-01,B73\n2,Fictional plan,D-01,A12\n1,Fictional new item,D-03,D44';
+ const old=C.mapCSV(earlier,profile,{id:0,code:1,title:2,revision:3});
+ const next=C.mapCSV(current,profile,{id:3,code:2,title:1,revision:0});
+ a.equal(old.documents.length,3); a.equal(next.documents.length,3);
+ a.ok(C.audit(next).some(x=>x.kind==='duplicate-code'));
+ const result=C.compareRegisters(old,next);
+ a.deepEqual(result.changes.map(x=>[x.id,x.kind]),[['A12','changed'],['C99','removed'],['D44','added']]);
+ a.deepEqual(result.changes[0].fields,[{field:'revision',before:'1',after:'2'}]);
+});
+test('mapped CSV refuses missing, duplicate or invalid IDs and reuse of a source column',()=>{
+ const s='Key,Ref,Name\nX,D,Example';
+ a.throws(()=>C.mapCSV(s,profile,{code:1,title:2}),/id/i);
+ a.throws(()=>C.mapCSV(s,profile,{id:0,code:0,title:2}),/column/i);
+ a.throws(()=>C.mapCSV('Key,Ref,Name\n,D,Example',profile,{id:0,code:1,title:2}),/ID/i);
+ a.throws(()=>C.mapCSV('Key,Ref,Name\nX,D,Example\nX,D,Another',profile,{id:0,code:1,title:2}),/ID/i);
+ a.throws(()=>C.mapCSV(s,profile,{id:0,code:1,title:9}),/column/i);
+});
+test('CSV inspection preserves headers and rejects malformed rows; mapping handles optional lists',()=>{
+ const s='\uFEFFStable,Ref,Name,Links,Unused\r\nX,D,"Name, example",A; B,discard\r\n';
+ const info=C.inspectCSV(s);a.deepEqual(info.headers,['Stable','Ref','Name','Links','Unused']);a.equal(info.rowCount,1);
+ const doc=C.mapCSV(s,profile,{id:0,code:1,title:2,dependsOn:3}).documents[0];
+ a.equal(doc.title,'Name, example');a.deepEqual(doc.dependsOn,['A','B']);a.equal(doc.status,'unknown');a.equal(doc.notes,'');
+ a.throws(()=>C.inspectCSV('Key,Ref,Name\nX,Only two'),/width/i);
+ a.throws(()=>C.inspectCSV('Key,Ref,Name\n'),/no data/i);
+});

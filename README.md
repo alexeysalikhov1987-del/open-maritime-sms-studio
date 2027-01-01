@@ -55,6 +55,12 @@ Node 18+ is needed only for tests, CLI and rebuilding. The standalone HTML conta
 
 See [data contract](docs/data-contract.md), [source and scope](docs/sources.md), [Russian guide](docs/README.ru.md) and [roadmap](docs/roadmap.md). The included [fictional example](examples/fictional-fleet.json) is safe for demonstrations.
 
+## Import a CSV with different column names
+
+Open **Import JSON / CSV**, choose the CSV, and explicitly map the stable internal ID, document code and title columns. Optional columns can be mapped to revision, status, owner, dates, notes, topic IDs or dependency IDs. Exact standard field names are preselected; other headers are never guessed. Review the validated preview, ignored-column count, and candidate findings before choosing **Replace workspace**. Duplicate or blank internal IDs are rejected; duplicate external codes remain separate records and are flagged. If stable IDs do not exist, reconcile them outside the app before importing, and use the same IDs in later versions. The current profile is retained. The importer supports comma-delimited CSV with quoting, up to 2 MB, 100 columns and 2,000 data rows; lists use semicolons within a field. It does not merge records automatically.
+
+For a fictional two-export test, import [earlier](examples/fictional-mapped-earlier.csv), map Record Key/Reference/Label/Version to ID/code/title/revision and export JSON. Import [current](examples/fictional-mapped-current.csv), map Stable Key/Doc Ref/Title/Revision, then compare against the earlier JSON. Expected changes: A12 revision 1 → 2, C99 absent, D44 added; B73 unchanged despite the repeated external code. No approved procedure or compliance conclusion is implied.
+
 ## Help shape the product
 
 Try the [independent fictional-data pilot](https://github.com/alexeysalikhov1987-del/open-maritime-sms-studio/issues/1) using the latest **Code → Download ZIP** of the main branch. We welcome reproducible failures and honest feedback: which steps worked, what took time, and what would make this worth using. See the [product roadmap](docs/product-roadmap.md) and [contribution guidance](CONTRIBUTING.md).
