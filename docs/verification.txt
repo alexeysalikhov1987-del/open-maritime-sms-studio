@@ -1,0 +1,36 @@
+# v0.1.0 preview — local verification
+
+Environment: Linux, Node 24, headless Chromium, Python Playwright. All files used in tests are fictional or generated locally.
+
+## Engine
+Command: node --test tests/core.test.cjs
+✔ scaffold is draft and includes applicable topic suggestions (3.350678ms)
+✔ unknown scope never claims compliance (5.20797ms)
+✔ demo deliberately contains distinct findings (8.334612ms)
+✔ impact traverses transitive dependencies, terminates on cycles (0.959152ms)
+✔ impact flags scope change and does not silently delete (0.747003ms)
+✔ validation rejects wrong schema or duplicate internal id (0.825532ms)
+✔ external codes can repeat and are diagnosed (0.976879ms)
+✔ unknown references retained for diagnosis (0.602526ms)
+✔ valid JSON roundtrip (1.692714ms)
+✔ CSV supports quoted commas and newlines (10.540077ms)
+✔ CSV rejects malformed rows and quotes (0.702947ms)
+✔ CSV neutralizes formula injection (0.221533ms)
+✔ HTML export escapes untrusted content (0.563617ms)
+✔ review metadata is not certification (0.194302ms)
+✔ date validation catches calendar rollover (0.174612ms)
+✔ document impact includes direct and indirectly linked nodes (2.132987ms)
+✔ cyclic links are flagged without preventing review (0.889447ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 275.728769
+
+## Browser
+Browser smoke: build, edit, import, reject invalid input, export, impact, RU, mobile, zero HTTP requests — PASS
+
+Acceptance limitation: independent users, Safari/iOS, and applied legal/regulatory validity have not been verified.

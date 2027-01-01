@@ -1,0 +1,9 @@
+{
+  "name": "open-maritime-sms-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Offline maritime SMS metadata scaffold, review and change impact",
+  "license": "MIT",
+  "scripts": {"test":"node --test tests/core.test.cjs","build":"node build.cjs","demo":"node cli.cjs demo"},
+  "engines": {"node": ">=18"}
+}

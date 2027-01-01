@@ -1,2 +1,57 @@
-# open-maritime-sms-studio
-Offline-first maritime safety management system metadata scaffold, review and change impact.
+# Open Maritime SMS Studio
+
+**An offline-first, open-source workbench for maritime safety management system (SMS) metadata.** v0.1.0 preview.
+
+Build a candidate document register for a new fleet, review an existing one, and trace what might need to change when a topic or document is revised. The first release focuses on **explainable checks and explicit dependencies**, not AI-generated operating procedures.
+
+![Fictional register with review findings](docs/preview.png)
+
+## Try it in one minute
+
+1. Download this repository or its source ZIP; open `index.html` directly in a modern desktop browser. No server, account, API key, installer or network requests are needed.
+2. The initial register is **fictional** and contains intentional problems. Open **Findings** and observe a duplicate document code, missing owner, missing record, missing link and overdue review date.
+3. Select **Change impact**, choose `ISM-8`, and follow the direct and indirect dependency paths. The affected documents show their declared owner and evidence references.
+4. Choose **New / build**, describe your fleet and select relevant operations. Generate a draft skeleton; fill in your own metadata. **EN / RU** switches the interface language.
+5. Download a JSON workspace, CSV register or printable HTML report. Re-import JSON for a full-fidelity workspace; CSV imports use the current profile. Nothing is saved automatically when you close the tab.
+
+### Two workflows
+
+| New SMS | Existing SMS |
+| --- | --- |
+| Set company, flag, vessel, operating area and review scope | Import your own permitted document metadata from CSV/JSON |
+| Generate a **draft** topic-linked register | Find metadata issues and unlinked topics |
+| Assign document owners, evidence and revisions | Edit records and trace change impact |
+| Export the project and hand it to qualified reviewers | Export findings and a candidate impact list |
+
+Optional operation topics are prompts for specialist review, not regulatory applicability decisions. Profile changes can be previewed and applied **without deleting existing documents**. A change to flag, vessel type, area or scope triggers conservative review of the entire active register. A change to a selected operational topic traces explicit links.
+
+## What it does and does not do
+
+- Broad ISM section pointers + optional operating topics; **not** a complete/legal or up-to-date normative library.
+- Deterministic metadata checks: duplicate external codes, exact-title overlap candidates, dangling/archived/self links and cyclic dependencies, missing owners/evidence/revisions, unlinked topics, overdue review dates and missing review metadata. Internal IDs must be unique.
+- Reverse dependency traversal is cycle-safe; it cannot infer a missing relationship. Findings are review suggestions, not audit findings, risk scores or certification.
+- An imported `current` or `reviewed` status is a user's declaration, not a verified approval. This tool never authorizes work or approves procedures.
+- No corporate content, production operational instructions, cloud services, AI models, telemetry or paid dependencies are bundled.
+
+## Run and develop
+
+```sh
+node --test tests/core.test.cjs
+node build.cjs
+node cli.cjs demo > example.json
+node cli.cjs check example.json
+node cli.cjs impact example.json ISM-8
+node cli.cjs report example.json > review.html
+```
+
+Node 18+ is needed only for tests, CLI and rebuilding. The standalone HTML contains the source engine and app, with no dependencies. The optional browser smoke test uses a locally installed Chromium and Python Playwright; run `CHROMIUM_PATH=/path/to/chromium python3 tests/browser_smoke.py`.
+
+See [data contract](docs/data-contract.md), [source and scope](docs/sources.md), [Russian guide](docs/README.ru.md) and [roadmap](docs/roadmap.md). The included [fictional example](examples/fictional-fleet.json) is safe for demonstrations.
+
+## Safety, privacy and contributions
+
+No normative text is redistributed. Original metadata workflow and software are MIT-licensed; no rights are claimed over referenced standards. Do not contribute corporate documents or identifiable vessel/crew data. Verify applicability, editions and approvals with the relevant authority and qualified company personnel. No endorsement by IMO, flag administrations or classification societies is implied.
+
+Bug reports and feedback about the fictional example, import formats, missing metadata checks and accessibility are welcome. Do not post confidential information in public issues.
+
+**License:** MIT.

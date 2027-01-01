@@ -1,0 +1,306 @@
+{
+  "schema": 1,
+  "profile": {
+    "name": "Fictional Harbour Fleet",
+    "flag": "Example flag (not a real jurisdiction)",
+    "vessel": "offshore",
+    "area": "coastal",
+    "operations": [
+      "dp",
+      "cargo"
+    ],
+    "scope": "candidate"
+  },
+  "documents": [
+    {
+      "id": "D-01",
+      "code": "DOC-01",
+      "title": "Scope and objectives",
+      "owner": "Management lead",
+      "record": "Applicability register",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-1"
+      ],
+      "dependsOn": [],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-02",
+      "code": "DOC-02",
+      "title": "Safety and environment",
+      "owner": "Management lead",
+      "record": "Policy record",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-2"
+      ],
+      "dependsOn": [
+        "D-01"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-03",
+      "code": "DOC-03",
+      "title": "Organisation and authority",
+      "owner": "Management lead",
+      "record": "Responsibility matrix",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-3"
+      ],
+      "dependsOn": [
+        "D-01"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-04",
+      "code": "DOC-04",
+      "title": "Shore safety contact",
+      "owner": "Designated person",
+      "record": "Contact register",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-4"
+      ],
+      "dependsOn": [
+        "D-03"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-05",
+      "code": "DOC-05",
+      "title": "Master and decision rights",
+      "owner": "Master",
+      "record": "Authority record",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-5"
+      ],
+      "dependsOn": [
+        "D-03",
+        "D-04"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-06",
+      "code": "DOC-06",
+      "title": "Staff and competence",
+      "owner": "",
+      "record": "Training register",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-6"
+      ],
+      "dependsOn": [
+        "D-05"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-07",
+      "code": "DOC-07",
+      "title": "Operational planning",
+      "owner": "Operations lead",
+      "record": "Operation record",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-7"
+      ],
+      "dependsOn": [
+        "D-05",
+        "D-06",
+        "D-MISSING"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-08",
+      "code": "DOC-08",
+      "title": "Emergency readiness",
+      "owner": "Master",
+      "record": "",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-8"
+      ],
+      "dependsOn": [
+        "D-07"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-09",
+      "code": "DOC-09",
+      "title": "Events and improvement",
+      "owner": "Safety lead",
+      "record": "Corrective-action log",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-9"
+      ],
+      "dependsOn": [
+        "D-08",
+        "D-12"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-10",
+      "code": "DOC-10",
+      "title": "Equipment reliability",
+      "owner": "Technical lead",
+      "record": "Maintenance register",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2025-02-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-10"
+      ],
+      "dependsOn": [
+        "D-07"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-11",
+      "code": "DOC-11",
+      "title": "Controlled information",
+      "owner": "Document controller",
+      "record": "Revision register",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [],
+      "dependsOn": [
+        "D-03"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-12",
+      "code": "DOC-12",
+      "title": "Assurance and review",
+      "owner": "Management lead",
+      "record": "Review log",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-12"
+      ],
+      "dependsOn": [
+        "D-09",
+        "D-10",
+        "D-11"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-DP",
+      "code": "TOPIC-DP",
+      "title": "Dynamic positioning scope",
+      "owner": "Operations lead",
+      "record": "DP evidence register",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "OPT-DP"
+      ],
+      "dependsOn": [
+        "D-07",
+        "D-08"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-CARGO",
+      "code": "TOPIC-CARGO",
+      "title": "Cargo operation scope",
+      "owner": "Operations lead",
+      "record": "Cargo evidence register",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "OPT-CARGO"
+      ],
+      "dependsOn": [
+        "D-07",
+        "D-08"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    },
+    {
+      "id": "D-X1",
+      "code": "DOC-08",
+      "title": "Emergency readiness",
+      "owner": "Master",
+      "record": "",
+      "revision": "1",
+      "status": "current",
+      "reviewDate": "2025-01-01",
+      "nextReview": "2099-01-01",
+      "reviewer": "Fictional reviewer",
+      "requirements": [
+        "ISM-8",
+        "UNKNOWN-01"
+      ],
+      "dependsOn": [
+        "D-07"
+      ],
+      "notes": "Synthetic metadata only. No operating instructions."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+const test = require('node:test'), a = require('node:assert/strict'), C = require('../core.js');
+const profile = {name:'Fictional Example', flag:'Example flag', vessel:'offshore', area:'coastal', operations:['dp'], scope:'candidate'};
+test('scaffold is draft and includes applicable topic suggestions',()=>{const p=C.build(profile); a.ok(p.documents.length>12); a.ok(p.documents.every(d=>d.status==='draft')); a.ok(p.documents.some(d=>d.requirements.includes('OPT-DP')));});
+test('unknown scope never claims compliance',()=>{const p=C.build({...profile,scope:'unknown',operations:[]}); a.ok(C.audit(p).some(x=>x.kind==='scope')); a.ok(!p.documents.some(d=>d.requirements.includes('OPT-DP')));});
+test('demo deliberately contains distinct findings',()=>{const p=C.demo(); for(const k of ['duplicate-code','unmapped','broken-link','missing-owner','missing-record','stale','possible-overlap','unknown-reference']) a.ok(C.audit(p).some(x=>x.kind===k),k);});
+test('impact traverses transitive dependencies, terminates on cycles',()=>{const p=C.demo(); const out=C.impact(p,'ISM-8'); a.ok(out.some(d=>d.id==='D-08'&&d.depth===0)); a.ok(out.some(d=>d.id==='D-12')); a.equal(new Set(out.map(d=>d.id)).size,out.length);});
+test('impact flags scope change and does not silently delete',()=>{const p=C.build(profile);const r=C.profileImpact(p,{...profile,operations:[]}); a.ok(r.removed.includes('OPT-DP')); a.ok(r.documents.some(d=>d.requirements.includes('OPT-DP'))); a.ok(p.documents.some(d=>d.requirements.includes('OPT-DP')));});
+test('validation rejects wrong schema or duplicate internal id',()=>{a.throws(()=>C.validate({}));const p=C.demo();p.documents.push(p.documents[0]);a.throws(()=>C.validate(p));});
+test('external codes can repeat and are diagnosed',()=>{const p=C.demo();a.equal(C.validate(p).documents.length,p.documents.length);a.ok(C.audit(p).some(x=>x.kind==='duplicate-code'));});
+test('unknown references retained for diagnosis',()=>{const p=C.demo();a.ok(C.validate(p).documents.some(d=>d.requirements.includes('UNKNOWN-01')));});
+test('valid JSON roundtrip',()=>{const p=C.demo();a.deepEqual(C.validate(JSON.parse(JSON.stringify(p))),p);});
+test('CSV supports quoted commas and newlines',()=>{const p=C.build(profile);p.documents[0].title='Title, "quoted"\nnext'; const parsed=C.readCSV(C.csv(p),p.profile);a.equal(parsed.documents[0].title,p.documents[0].title);a.equal(parsed.documents.length,p.documents.length);});
+test('CSV rejects malformed rows and quotes',()=>{a.throws(()=>C.readCSV('id,code,title\nD1,"unclosed',profile));a.throws(()=>C.readCSV('id,code,title\nD1,x',profile));});
+test('CSV neutralizes formula injection',()=>{const p=C.build(profile);p.documents[0].title='  =1+2';a.ok(C.csv(p).includes("'  =1+2"));});
+test('HTML export escapes untrusted content',()=>{const p=C.build({...profile,name:'<script>alert(1)</script>'});a.ok(C.report(p).includes('&lt;script&gt;'));a.ok(!C.report(p).includes('<script>'));});
+test('review metadata is not certification',()=>{const p=C.build(profile);p.documents[0].status='reviewed';a.ok(C.audit(p).some(x=>x.kind==='missing-review'));});
+test('date validation catches calendar rollover',()=>{const p=C.build(profile);p.documents[0].reviewDate='2027-02-30';a.throws(()=>C.validate(p));});
+test('document impact includes direct and indirectly linked nodes',()=>{const p=C.demo();a.ok(C.documentImpact(p,'D-08').some(x=>x.id==='D-12'));});
+
+test('cyclic links are flagged without preventing review',()=>{const p=C.demo();a.ok(C.audit(p).some(x=>x.kind==='cycle-link'));a.ok(C.impact(p,'ISM-8').length);});
