@@ -1,7 +1,7 @@
 """Optional browser smoke test (Python Playwright + locally installed Chromium)."""
 from pathlib import Path
 import json, os, tempfile
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parent.parent
 with sync_playwright() as pw:
     path=os.environ.get("CHROMIUM_PATH") or '/usr/bin/chromium'
@@ -43,7 +43,7 @@ with sync_playwright() as pw:
         before['documents'][0]['revision']='0'
         path.write_text(json.dumps(before))
         page.locator('#baselineFile').set_input_files(str(path))
-        assert page.get_by_text('Changed records: 1',exact=False).count()==1
+        expect(page.get_by_text('Changed records: 1',exact=False)).to_have_count(1)
         assert page.get_by_text('revision',exact=True).count()==1
         with page.expect_download() as comparison:
             page.get_by_role('button',name='Export comparison JSON').click()
@@ -52,20 +52,20 @@ with sync_playwright() as pw:
         assert diff['changes'][0]['fields'][0]=={'field':'revision','before':'0','after':'1'}
         path.write_text('{"schema":999}')
         page.locator('#baselineFile').set_input_files(str(path))
-        assert page.get_by_text('Baseline rejected:',exact=False).count()==1
-        assert page.get_by_text('Changed records: 1',exact=False).count()==1
+        expect(page.get_by_text('Baseline rejected:',exact=False)).to_have_count(1)
+        expect(page.get_by_text('Changed records: 1',exact=False)).to_have_count(1)
         page.get_by_role('button',name='Findings',exact=True).click()
         assert page.get_by_text('Duplicate code',exact=True).count()==1
         path.write_text('{"schema":999}')
         page.locator('#importFile').set_input_files(str(path))
-        assert page.get_by_text('Import rejected:',exact=False).count()==1
+        expect(page.get_by_text('Import rejected:',exact=False)).to_have_count(1)
         assert page.get_by_text('Duplicate code',exact=True).count()==1
         # Map two fictional exports with different headers and repeated external codes.
         first=Path(tmp)/'earlier.csv'
         first.write_text('Record Key,Reference,Label,Version\nA12,D-01,Fictional plan,1\nB73,D-01,Fictional checklist,1\nC99,D-02,Fictional retired item,1')
         page.locator('#importFile').set_input_files(str(first))
         dlg=page.get_by_role('dialog',name='Map CSV columns')
-        assert dlg.is_visible()
+        expect(dlg).to_be_visible()
         assert dlg.get_by_role('button',name='Replace workspace').is_disabled()
         dlg.get_by_role('button',name='Preview import').click()
         assert dlg.get_by_text('Import rejected:',exact=False).count()==1
@@ -101,7 +101,7 @@ with sync_playwright() as pw:
         assert mapped['changes'][0]['fields']==[{'field':'revision','before':'1','after':'2'}]
         page.get_by_role('button',name='RU').click()
         page.locator('#importFile').set_input_files(str(second))
-        assert page.get_by_role('dialog',name='Сопоставление столбцов CSV').is_visible()
+        expect(page.get_by_role('dialog',name='Сопоставление столбцов CSV')).to_be_visible()
         page.set_viewport_size({'width':390,'height':844})
         assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
         dialog_bounds=page.get_by_role('dialog',name='Сопоставление столбцов CSV').bounding_box()
@@ -109,13 +109,58 @@ with sync_playwright() as pw:
         page.screenshot(path=str(root.parent/'sms-studio-csv-mobile.png'),full_page=True)
         page.get_by_role('button',name='Отмена',exact=True).click()
         page.set_viewport_size({'width':1280,'height':900})
+        # Explicit Excel RU separator: rejection, preview, invalidation and no changes until apply.
+        excel=Path(tmp)/'excel-ru.csv'
+        excel.write_text('Идентификатор;Код;Название\r\nA12;DEMO-07;"Проверка, запись; пример"\r\nB73;DEMO-07;"Другая запись"',encoding='utf-8-sig')
+        with page.expect_download() as save:
+            page.get_by_role('button',name='JSON ↓').click()
+        unchanged=Path(tmp)/'unchanged.json'
+        save.value.save_as(unchanged)
+        page.locator('#importFile').set_input_files(str(excel))
+        ru=page.get_by_role('dialog',name='Сопоставление столбцов CSV')
+        expect(ru).to_be_visible()
+        assert ru.get_by_text('Импорт отклонён:',exact=False).count()==1
+        assert ru.get_by_role('button',name='Заменить проект').is_disabled()
+        ru.get_by_role('button',name='Отмена',exact=True).click()
+        with page.expect_download() as save:
+            page.get_by_role('button',name='JSON ↓').click()
+        after_reject=Path(tmp)/'after-reject.json'
+        save.value.save_as(after_reject)
+        assert unchanged.read_bytes()==after_reject.read_bytes()
+        page.locator('#importFile').set_input_files(str(excel))
+        ru.locator('select[name=csv-separator]').select_option(';')
+        for key,index in {'id':'0','code':'1','title':'2'}.items():
+            ru.locator(f'select[name=csv-{key}]').select_option(index)
+        ru.get_by_role('button',name='Предпросмотр импорта').click()
+        assert ru.get_by_text('Проверка, запись; пример',exact=True).count()==1
+        assert not ru.get_by_role('button',name='Заменить проект').is_disabled()
+        ru.locator('select[name=csv-separator]').select_option(',')
+        assert ru.get_by_role('button',name='Заменить проект').is_disabled()
+        ru.get_by_role('button',name='Отмена',exact=True).click()
+        with page.expect_download() as save:
+            page.get_by_role('button',name='JSON ↓').click()
+        after_preview=Path(tmp)/'after-preview.json'
+        save.value.save_as(after_preview)
+        assert unchanged.read_bytes()==after_preview.read_bytes()
+        page.locator('#importFile').set_input_files(str(excel))
+        ru.locator('select[name=csv-separator]').select_option(';')
+        for key,index in {'id':'0','code':'1','title':'2'}.items():
+            ru.locator(f'select[name=csv-{key}]').select_option(index)
+        ru.get_by_role('button',name='Предпросмотр импорта').click()
+        ru.get_by_role('button',name='Заменить проект').click()
+        with page.expect_download() as save:
+            page.get_by_role('button',name='JSON ↓').click()
+        excel_result=Path(tmp)/'excel-result.json'
+        save.value.save_as(excel_result)
+        data=json.loads(excel_result.read_text())
+        assert [(d['id'],d['code'],d['title']) for d in data['documents']]==[('A12','DEMO-07','Проверка, запись; пример'),('B73','DEMO-07','Другая запись')]
     page.reload()
     page.get_by_role('button',name='RU').click()
     assert page.get_by_role('heading',name='Замечания для проверки').count()==1
     page.get_by_role('button',name='Сравнение редакций',exact=True).click()
     assert page.get_by_role('heading',name='Сравнение редакций реестра').count()==1
     page.locator('#baselineFile').set_input_files(str(root/'examples/fictional-fleet-earlier.json'))
-    assert page.get_by_text('Изменено записей: 1',exact=False).count()==1
+    expect(page.get_by_text('Изменено записей: 1',exact=False)).to_have_count(1)
     page.set_viewport_size({'width':390,'height':844})
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     page.screenshot(path=str(root.parent/'sms-studio-v02-mobile.png'),full_page=True)
@@ -125,4 +170,4 @@ with sync_playwright() as pw:
     assert not errors, errors
     assert all(not r.startswith(('http://','https://')) for r in requests),requests
     browser.close()
-print('Browser smoke: build, edit, import, reject invalid input, export, impact, compare versions, mapped CSV, RU, mobile, zero HTTP requests — PASS')
+print('Browser smoke: build, edit, import, reject invalid input, export, impact, compare versions, mapped CSV, explicit Excel RU separator, RU, mobile, zero HTTP requests — PASS')

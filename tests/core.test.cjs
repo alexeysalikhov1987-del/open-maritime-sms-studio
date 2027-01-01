@@ -103,3 +103,19 @@ test('CSV inspection preserves headers and rejects malformed rows; mapping handl
  a.throws(()=>C.inspectCSV('Key,Ref,Name\nX,Only two'),/width/i);
  a.throws(()=>C.inspectCSV('Key,Ref,Name\n'),/no data/i);
 });
+test('explicit semicolon CSV handles Excel BOM, quoted punctuation and duplicate external codes',()=>{
+ const s='\uFEFFИдентификатор;Код;Название\r\nA12;DEMO-07;"Проверка, запись; пример"\r\nB73;DEMO-07;"Другая запись"';
+ const info=C.inspectCSV(s,';');
+ a.deepEqual(info.headers,['Идентификатор','Код','Название']);
+ a.equal(info.sample[0][2],'Проверка, запись; пример');
+ const mapped=C.mapCSV(s,profile,{id:0,code:1,title:2},';');
+ a.deepEqual(mapped.documents.map(d=>[d.id,d.code,d.title]),[['A12','DEMO-07','Проверка, запись; пример'],['B73','DEMO-07','Другая запись']]);
+ a.ok(C.audit(mapped).some(x=>x.kind==='duplicate-code'));
+});
+test('wrong or unsupported CSV separator is rejected rather than guessing',()=>{
+ const s='Key;Ref;Title\nA12;DEMO-07;Name';
+ a.throws(()=>C.inspectCSV(s,','),/header/i);
+ a.throws(()=>C.inspectCSV(s,'|'),/separator/i);
+ a.throws(()=>C.mapCSV(s,profile,{id:0,code:1,title:2},','),/header/i);
+ a.deepEqual(C.inspectCSV('Key,Ref,Title\nA12,D-01,Name').headers,['Key','Ref','Title']);
+});
