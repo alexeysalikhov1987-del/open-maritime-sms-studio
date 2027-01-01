@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 development preview
+
+- Compare two validated metadata snapshots by internal ID, showing added, missing and changed records, old/new values and profile review warning.
+- Follow separate earlier/current dependency graphs, including broken references to removed roots.
+- Read-only comparison workspace, JSON result export, CLI compare command, fictional earlier fixture, bilingual UI and tests.
+
 ## 0.1.0 preview
 
 Initial offline proof of concept: candidate topic scaffold, metadata checks, dependency impact, profile-change preview, bilingual interface, fictional examples, local JSON/CSV and HTML reporting and Node CLI. Not a verified regulatory framework.

@@ -62,11 +62,48 @@ function traverse(p,ids){const queue=ids.map(id=>({id,depth:0,via:''})),visited=
 function impact(p,req){p=validate(p);return traverse(p,p.documents.filter(d=>d.status!=='archived'&&d.requirements.includes(req)).map(d=>d.id));}
 function documentImpact(p,id){return traverse(validate(p),[id]);}
 function profileImpact(p,next){p=validate(p);next=profile(next);const a=applicable(p.profile).map(r=>r.id),b=applicable(next).map(r=>r.id),added=b.filter(r=>!a.includes(r)),removed=a.filter(r=>!b.includes(r)),changed=['flag','vessel','area','scope'].filter(k=>p.profile[k]!==next[k]);const ids=new Set([...added,...removed]);return {added,removed,changed,documents:changed.length?p.documents.filter(d=>d.status!=='archived'):traverse(p,p.documents.filter(d=>d.requirements.some(r=>ids.has(r))).map(d=>d.id))};}
+// Compare two immutable metadata snapshots; dependencies are evaluated separately
+// in each snapshot, never mixed to invent a path across revisions.
+function compareRegisters(before,after){
+ before=validate(before);after=validate(after);
+ const a=new Map(before.documents.map(d=>[d.id,d])),b=new Map(after.documents.map(d=>[d.id,d]));
+ const equal=(x,y)=>Array.isArray(x)&&Array.isArray(y)?JSON.stringify([...x].sort())===JSON.stringify([...y].sort()):x===y;
+ const diff=(x,y,keys)=>keys.filter(k=>!equal(x[k],y[k])).map(k=>({field:k,before:x[k],after:y[k]}));
+ const profileChanges=diff(before.profile,after.profile,Object.keys(before.profile)),changes=[];
+ for(const id of [...new Set([...a.keys(),...b.keys()])].sort()){
+  const old=a.get(id)||null,next=b.get(id)||null;
+  const fieldsChanged=old&&next?diff(old,next,fields.filter(k=>k!=='id')):[];
+  if(!old||!next||fieldsChanged.length)changes.push({id,kind:!old?'added':!next?'removed':'changed',before:old,after:next,fields:fieldsChanged});
+ }
+ function paths(index){
+  const reverse=new Map();
+  for(const d of index.values())if(d.status!=='archived')for(const key of new Set(d.dependsOn)){
+   if(!reverse.has(key))reverse.set(key,[]);
+   reverse.get(key).push(d.id);
+  }
+  const queue=changes.map(c=>({id:c.id,depth:0,via:''})),seen=new Set(changes.map(c=>c.id)),found=new Map();
+  for(let i=0;i<queue.length;i++){
+   const x=queue[i];
+   const d=index.get(x.id);
+   if(d&&d.status!=='archived')found.set(x.id,{depth:x.depth,via:x.via});
+   // Seed IDs may have been removed or archived: active documents that still
+   // refer to them are important, even when the root no longer exists.
+   for(const id of reverse.get(x.id)||[])if(!seen.has(id)){seen.add(id);queue.push({id,depth:x.depth+1,via:x.id});}
+  }
+  return found;
+ }
+ const previous=paths(a),current=paths(b);
+ const impact=[...new Set([...previous.keys(),...current.keys()])].sort().map(id=>{
+  const d=b.get(id)||a.get(id);
+  return {id,code:d.code,title:d.title,owner:d.owner,previous:previous.get(id)||null,current:current.get(id)||null};
+ });
+ return {schema:1,warning:'Metadata differences and candidate impact only. Verify identity, applicability and missing dependencies.',profileChanges,scopeReviewRequired:profileChanges.some(c=>c.field!=='name'),changes,impact};
+}
 const quote=v=>'"'+String(v).replace(/"/g,'""')+'"';
 function csv(p){p=validate(p);return [fields.join(','),...p.documents.map(d=>fields.map(k=>{let v=Array.isArray(d[k])?d[k].join(';'):d[k];if(/^[\s\uFEFF]*[=+@-]/.test(v)||/^[\t\r\n]/.test(v))v="'"+v;return quote(v);}).join(','))].join('\r\n');}
 function parseCSV(s){if(typeof s!=='string'||s.length>2e6)throw Error('CSV too large');s=s.replace(/^\uFEFF/,'');let rows=[],row=[],v='',q=false,after=false;const end=()=>{row.push(v);v='';after=false;};for(let i=0;i<s.length;i++){const ch=s[i];if(q){if(ch==='"'){if(s[i+1]==='"'){v+='"';i++;}else{q=false;after=true;}}else v+=ch;continue;}if(ch===',' ){end();continue;}if(ch==='\n'||ch==='\r'){if(ch==='\r'&&s[i+1]==='\n')i++;end();rows.push(row);row=[];continue;}if(after)throw Error('Unexpected content after closing quote');if(ch==='"'){if(v)throw Error('Unexpected quote');q=true;continue;}v+=ch;}if(q)throw Error('Unclosed quote');if(v||row.length||after){end();rows.push(row);}return rows;}
 function readCSV(s,p){const rows=parseCSV(s),head=rows.shift();if(!head||!['id','code','title'].every(k=>head.includes(k))||new Set(head).size!==head.length||head.some(k=>!fields.includes(k)))throw Error('CSV requires id, code, title and supported unique headers');return validate({schema:1,profile:p,documents:rows.filter(r=>r.some(v=>v!=='')).map(row=>{if(row.length!==head.length)throw Error('CSV row width mismatch');const raw=Object.fromEntries(head.map((k,i)=>[k,row[i]]));return Object.fromEntries(fields.map(k=>[k,['requirements','dependsOn'].includes(k)?(raw[k]||'').split(';').map(t=>t.trim()).filter(Boolean):raw[k]||(k==='status'?'unknown':'')]));})});}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function report(p){p=validate(p);return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SMS review report</title><style>body{font:15px system-ui;margin:32px;color:#162d3e}table{border-collapse:collapse;width:100%}td,th{padding:7px;border:1px solid #ccd;text-align:left;overflow-wrap:anywhere}h1{color:#17475a}</style><h1>SMS metadata review: '+esc(p.profile.name)+'</h1><p>Candidate topics only. Not a compliance assessment or approved operating procedure. Verify applicability and current source editions.</p><h2>Profile</h2><p>'+esc([p.profile.flag,p.profile.vessel,p.profile.area,p.profile.scope,...p.profile.operations].join(' | '))+'</p><h2>Findings</h2><table><tr><th>Kind</th><th>Item</th><th>Detail</th></tr>'+audit(p).map(f=>'<tr><td>'+esc(f.kind)+'</td><td>'+esc(f.id)+'</td><td>'+esc(f.detail)+'</td></tr>').join('')+'</table><h2>Register</h2><table><tr><th>Code</th><th>Title</th><th>Owner</th><th>Evidence</th><th>Topics</th><th>Dependencies</th></tr>'+p.documents.map(d=>'<tr>'+[d.code,d.title,d.owner,d.record,d.requirements.join(', '),d.dependsOn.join(', ')].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</table><p>Source pointer: '+esc(source)+'</p></html>';}
-return {catalog,operations,fields,profile,validate,build,demo,matrix,audit,impact,documentImpact,profileImpact,csv,readCSV,report,esc};
+return {catalog,operations,fields,profile,validate,build,demo,matrix,audit,impact,documentImpact,profileImpact,compareRegisters,csv,readCSV,report,esc};
 });

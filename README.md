@@ -1,8 +1,8 @@
 # Open Maritime SMS Studio
 
-**An offline-first, open-source workbench for maritime safety management system (SMS) metadata.** v0.1.0 preview.
+**An offline-first, open-source workbench for maritime safety management system (SMS) metadata.** v0.2.0 development preview.
 
-Build a candidate document register for a new fleet, review an existing one, and trace what might need to change when a topic or document is revised. The first release focuses on **explainable checks and explicit dependencies**, not AI-generated operating procedures.
+Build a candidate document register for a new fleet, review an existing one, and trace what might need to change when a topic or document is revised. The project focuses on **explainable checks and explicit dependencies**, not AI-generated operating procedures.
 
 ![Fictional register with review findings](docs/preview.png)
 
@@ -13,6 +13,12 @@ Build a candidate document register for a new fleet, review an existing one, and
 3. Select **Change impact**, choose `ISM-8`, and follow the direct and indirect dependency paths. The affected documents show their declared owner and evidence references.
 4. Choose **New / build**, describe your fleet and select relevant operations. Generate a draft skeleton; fill in your own metadata. **EN / RU** switches the interface language.
 5. Download a JSON workspace, CSV register or printable HTML report. Re-import JSON for a full-fidelity workspace; CSV imports use the current profile. Nothing is saved automatically when you close the tab.
+
+## Compare versions (new in v0.2)
+
+Open **Compare versions**, load an earlier exported JSON workspace, and review differences against the current workspace. To try it immediately, use [the fictional earlier version](examples/fictional-fleet-earlier.json) with the default fictional fleet. Added, missing and edited records are identified by stable internal ID, with old/new field values. The tool follows dependency paths separately in each snapshot, including active documents that still reference a removed record. A change in vessel scope, jurisdiction or selected topics warns that the active register needs a broader review.
+
+No data is merged or overwritten. Identical IDs must refer to the same records; separately generated registers may require manual identity reconciliation. This is metadata comparison, not analysis of procedure text, regulatory changes or approvals. Export comparison JSON for human review.
 
 ### Two workflows
 
@@ -40,6 +46,7 @@ node --test tests/core.test.cjs
 node build.cjs
 node cli.cjs demo > example.json
 node cli.cjs check example.json
+node cli.cjs compare examples/fictional-fleet-earlier.json examples/fictional-fleet.json
 node cli.cjs impact example.json ISM-8
 node cli.cjs report example.json > review.html
 ```

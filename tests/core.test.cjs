@@ -18,3 +18,60 @@ test('date validation catches calendar rollover',()=>{const p=C.build(profile);p
 test('document impact includes direct and indirectly linked nodes',()=>{const p=C.demo();a.ok(C.documentImpact(p,'D-08').some(x=>x.id==='D-12'));});
 
 test('cyclic links are flagged without preventing review',()=>{const p=C.demo();a.ok(C.audit(p).some(x=>x.kind==='cycle-link'));a.ok(C.impact(p,'ISM-8').length);});
+
+test('register comparison matches stable IDs rather than duplicate codes or row order',()=>{
+ const before=C.demo(), after=JSON.parse(JSON.stringify(before));
+ after.documents.reverse();
+ after.documents.find(d=>d.id==='D-08').revision='2';
+ const out=C.compareRegisters(before,after);
+ a.deepEqual(out.changes.map(d=>[d.id,d.kind]),[['D-08','changed']]);
+ a.deepEqual(out.changes[0].fields,[{field:'revision',before:'1',after:'2'}]);
+ a.equal(before.documents.find(d=>d.id==='D-08').revision,'1');
+});
+test('comparison distinguishes added, removed and archived records',()=>{
+ const before=C.demo(), after=JSON.parse(JSON.stringify(before));
+ after.documents=after.documents.filter(d=>d.id!=='D-07');
+ after.documents.find(d=>d.id==='D-08').status='archived';
+ after.documents.push({...after.documents[0],id:'NEW',code:'NEW'});
+ const o=C.compareRegisters(before,after);
+ a.deepEqual(o.changes.map(d=>[d.id,d.kind]),[['D-07','removed'],['D-08','changed'],['NEW','added']]);
+ a.ok(o.changes.find(d=>d.id==='D-08').fields.some(f=>f.field==='status'&&f.after==='archived'));
+});
+test('comparison detects impact through old and new dependency paths',()=>{
+ const before=C.build(profile), after=JSON.parse(JSON.stringify(before));
+ after.documents=after.documents.filter(d=>d.id!=='D-08');
+ after.documents.find(d=>d.id==='D-09').dependsOn=[];
+ after.documents.find(d=>d.id==='D-10').dependsOn.push('D-08');
+ const o=C.compareRegisters(before,after);
+ const d=o.impact.find(x=>x.id==='D-12');
+ a.ok(d.previous && d.current);
+ a.ok(o.impact.find(x=>x.id==='D-10').current);
+ a.ok(o.impact.find(x=>x.id==='D-08').previous);
+});
+test('comparison lists profile changes and ignores mere list ordering',()=>{
+ const before=C.demo(), after=JSON.parse(JSON.stringify(before));
+ after.profile.flag='Another example flag'; after.profile.operations.reverse();
+ after.documents.find(d=>d.id==='D-05').dependsOn.reverse();
+ const o=C.compareRegisters(before,after);
+ a.deepEqual(o.profileChanges,[{field:'flag',before:before.profile.flag,after:after.profile.flag}]);
+ a.deepEqual(o.changes,[]);
+ a.equal(o.scopeReviewRequired,true);
+});
+test('identical registers produce no changes or impact',()=>{
+ const p=C.demo(), o=C.compareRegisters(p,p);
+ a.deepEqual(o.changes,[]);a.deepEqual(o.impact,[]);a.equal(o.scopeReviewRequired,false);
+});
+test('comparison rejects invalid baseline without modifying current register',()=>{
+ const p=C.demo(), saved=JSON.stringify(p);
+ a.throws(()=>C.compareRegisters({schema:999},p));
+ a.equal(JSON.stringify(p),saved);
+});
+test('removed root still flags unchanged active references in the current register',()=>{
+ const before=C.build(profile),after=JSON.parse(JSON.stringify(before));
+ after.documents=after.documents.filter(d=>d.id!=='D-08');
+ const out=C.compareRegisters(before,after);
+ a.deepEqual(out.changes.map(x=>x.id),['D-08']);
+ a.deepEqual(out.impact.find(x=>x.id==='D-09').current,{depth:1,via:'D-08'});
+ a.deepEqual(out.impact.find(x=>x.id==='D-12').previous,{depth:2,via:'D-09'});
+ a.equal(out.impact.find(x=>x.id==='D-08').current,null);
+});
