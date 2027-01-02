@@ -173,3 +173,12 @@ test('CLI roundtrips a review handoff and refuses inconsistent summary',()=>{
   a.notEqual(cli('review-handoff',file).status,0);
  }finally{fs.rmSync(folder,{recursive:true,force:true});}
 });
+
+test('built-in fictional handoff matches the packaged sample snapshots and is isolated',()=>{
+ const expected=C.createHandoff(require('../examples/fictional-fleet-earlier.json'),require('../examples/fictional-fleet.json'));
+ const actual=C.demoHandoff();
+ a.deepEqual(actual,expected);
+ a.deepEqual(C.readHandoff(actual),actual);
+ actual.before.documents[0].revision='changed by reader';
+ a.deepEqual(C.demoHandoff(),expected);
+});

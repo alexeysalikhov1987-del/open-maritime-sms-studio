@@ -99,6 +99,45 @@ with sync_playwright() as pw:
         mapped=json.loads((Path(tmp)/'mapped-compare.json').read_text())
         assert [(d['id'],d['kind']) for d in mapped['changes']]==[('A12','changed'),('C99','removed'),('D44','added')]
         assert mapped['changes'][0]['fields']==[{'field':'revision','before':'1','after':'2'}]
+        # One-click sample is independent of current imported register and existing baseline.
+        with page.expect_download() as save:
+            page.get_by_role('button',name='JSON ↓').click()
+        before_sample=Path(tmp)/'before-sample.json'
+        save.value.save_as(before_sample)
+        page.get_by_role('button',name='Try fictional review').click()
+        expect(page.get_by_text('Pending human review',exact=False)).to_have_count(1)
+        expect(page.get_by_text('Handoff: Fictional sample',exact=False)).to_have_count(1)
+        expect(page.get_by_text('Changed records: 1 · Added: 0 · Removed: 0')).to_have_count(1)
+        with page.expect_download() as save:
+            page.get_by_role('button',name='Export review handoff').click()
+        sample=Path(tmp)/'sample-handoff.json'
+        save.value.save_as(sample)
+        sample_data=json.loads(sample.read_text())
+        assert sample_data['before']==json.loads((root/'examples/fictional-fleet-earlier.json').read_text())
+        assert sample_data['after']==json.loads((root/'examples/fictional-fleet.json').read_text())
+        with page.expect_download() as save:
+            page.get_by_role('button',name='JSON ↓').click()
+        during_sample=Path(tmp)/'during-sample.json'
+        save.value.save_as(during_sample)
+        assert during_sample.read_bytes()==before_sample.read_bytes()
+        page.get_by_role('button',name='RU').click()
+        expect(page.get_by_text('Ожидает ручной проверки',exact=False)).to_have_count(1)
+        page.set_viewport_size({'width':390,'height':844})
+        assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+        page.get_by_role('button',name='Вернуться к своему сравнению').click()
+        expect(page.get_by_text('Изменено записей: 1 · Добавлено: 1 · Отсутствуют: 1')).to_have_count(1)
+        page.get_by_role('button',name='EN').click()
+        page.set_viewport_size({'width':1280,'height':900})
+        with page.expect_download() as save:
+            page.get_by_role('button',name='Export comparison JSON').click()
+        restored=Path(tmp)/'restored-comparison.json'
+        save.value.save_as(restored)
+        assert json.loads(restored.read_text())==mapped
+        with page.expect_download() as save:
+            page.get_by_role('button',name='JSON ↓').click()
+        after_sample=Path(tmp)/'after-sample.json'
+        save.value.save_as(after_sample)
+        assert after_sample.read_bytes()==before_sample.read_bytes()
         # Portable handoff transfers both snapshots, but never replaces the receiving workspace.
         with page.expect_download() as save:
             page.get_by_role('button',name='Export review handoff').click()

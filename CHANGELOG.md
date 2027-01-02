@@ -2,6 +2,8 @@
 
 ## 0.2.0 development preview
 
+- One-click fictional change-review pilot using the existing example snapshots; no import, no workspace or baseline replacement, bilingual labels and browser checks.
+
 - Portable change-review handoff containing both metadata snapshots and derived impact summary, pending-human-review status, local consistency verification, read-only receiver view, and CLI roundtrip. No silent replacement or approval.
 
 - Explicit comma/semicolon selector for local Excel CSV exports, including UTF-8 BOM and quoted punctuation; changing the separator invalidates the preview without modifying the workspace.

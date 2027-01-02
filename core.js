@@ -116,6 +116,12 @@ function createHandoff(before,after){
  checkHandoffSize(envelope);
  return envelope;
 }
+// Built-in pilot: same fictional snapshots as the downloadable examples.
+function demoHandoff(){
+ const after=demo(),before=demo(),record=before.documents.find(d=>d.id==='D-01');
+ record.revision='0';record.reviewer='Fictional reviewer (earlier snapshot)';
+ return createHandoff(before,after);
+}
 // Compare against the known shape, not untrusted arbitrary nested properties.
 function equalJSON(actual,expected){
  if(expected===null||typeof expected!=='object')return actual===expected;
@@ -140,5 +146,5 @@ function mapCSV(s,p,mapping,separator=','){const {headers,data}=csvTable(s,separ
 function readCSV(s,p){const rows=parseCSV(s),head=rows.shift();if(!head||!['id','code','title'].every(k=>head.includes(k))||new Set(head).size!==head.length||head.some(k=>!fields.includes(k)))throw Error('CSV requires id, code, title and supported unique headers');return validate({schema:1,profile:p,documents:rows.filter(r=>r.some(v=>v!=='')).map(row=>{if(row.length!==head.length)throw Error('CSV row width mismatch');const raw=Object.fromEntries(head.map((k,i)=>[k,row[i]]));return Object.fromEntries(fields.map(k=>[k,['requirements','dependsOn'].includes(k)?(raw[k]||'').split(';').map(t=>t.trim()).filter(Boolean):raw[k]||(k==='status'?'unknown':'')]));})});}
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function report(p){p=validate(p);return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SMS review report</title><style>body{font:15px system-ui;margin:32px;color:#162d3e}table{border-collapse:collapse;width:100%}td,th{padding:7px;border:1px solid #ccd;text-align:left;overflow-wrap:anywhere}h1{color:#17475a}</style><h1>SMS metadata review: '+esc(p.profile.name)+'</h1><p>Candidate topics only. Not a compliance assessment or approved operating procedure. Verify applicability and current source editions.</p><h2>Profile</h2><p>'+esc([p.profile.flag,p.profile.vessel,p.profile.area,p.profile.scope,...p.profile.operations].join(' | '))+'</p><h2>Findings</h2><table><tr><th>Kind</th><th>Item</th><th>Detail</th></tr>'+audit(p).map(f=>'<tr><td>'+esc(f.kind)+'</td><td>'+esc(f.id)+'</td><td>'+esc(f.detail)+'</td></tr>').join('')+'</table><h2>Register</h2><table><tr><th>Code</th><th>Title</th><th>Owner</th><th>Evidence</th><th>Topics</th><th>Dependencies</th></tr>'+p.documents.map(d=>'<tr>'+[d.code,d.title,d.owner,d.record,d.requirements.join(', '),d.dependsOn.join(', ')].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</table><p>Source pointer: '+esc(source)+'</p></html>';}
-return {catalog,operations,fields,profile,validate,build,demo,matrix,audit,impact,documentImpact,profileImpact,compareRegisters,createHandoff,readHandoff,handoffLimit,csv,readCSV,inspectCSV,mapCSV,report,esc};
+return {catalog,operations,fields,profile,validate,build,demo,matrix,audit,impact,documentImpact,profileImpact,compareRegisters,createHandoff,demoHandoff,readHandoff,handoffLimit,csv,readCSV,inspectCSV,mapCSV,report,esc};
 });
