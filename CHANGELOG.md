@@ -2,6 +2,7 @@
 
 ## 0.2.0 development preview
 
+- Clarify the pinned pilot download in the English and Russian guides and document the existing explicit CSV separator in Russian; no application changes.
 - One-click fictional change-review pilot using the existing example snapshots; no import, no workspace or baseline replacement, bilingual labels and browser checks.
 
 - Portable change-review handoff containing both metadata snapshots and derived impact summary, pending-human-review status, local consistency verification, read-only receiver view, and CLI roundtrip. No silent replacement or approval.

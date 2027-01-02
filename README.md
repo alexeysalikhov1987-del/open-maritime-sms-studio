@@ -16,7 +16,7 @@ Build a candidate document register for a new fleet, review an existing one, and
 
 ## Compare versions (new in v0.2)
 
-**Five-minute fictional pilot:** open `index.html` and click **Try fictional review**. No file picker. The built-in example opens both previously packaged fictional snapshots in the read-only review view. Find the changed record and its old/new revision, inspect one downstream dependency, then export the review handoff. Choose **Return to my comparison** to restore your own view; your current workspace and loaded baseline remain untouched. Report your time and any confusing step in [pilot issue #1](https://github.com/alexeysalikhov1987-del/open-maritime-sms-studio/issues/1). No employer data, endorsements or stars are requested.
+**Five-minute fictional pilot:** download the exact tested ZIP linked in [pilot issue #1](https://github.com/alexeysalikhov1987-del/open-maritime-sms-studio/issues/1), extract it, open `index.html` and click **Try fictional review**. No file picker. The built-in example opens both previously packaged fictional snapshots in the read-only review view. Find the changed record and its old/new revision, inspect one downstream dependency, then export the review handoff. Choose **Return to my comparison** to restore your own view; your current workspace and loaded baseline remain untouched. Report your time and any confusing step in [pilot issue #1](https://github.com/alexeysalikhov1987-del/open-maritime-sms-studio/issues/1). No employer data, endorsements or stars are requested.
 
 Open **Compare versions**, load an earlier exported JSON workspace, and review differences against the current workspace. To try it immediately, use [the fictional earlier version](examples/fictional-fleet-earlier.json) with the default fictional fleet. Added, missing and edited records are identified by stable internal ID, with old/new field values. The tool follows dependency paths separately in each snapshot, including active documents that still reference a removed record. A change in vessel scope, jurisdiction or selected topics warns that the active register needs a broader review.
 
@@ -75,7 +75,7 @@ For a fictional two-export test, import [earlier](examples/fictional-mapped-earl
 
 ## Help shape the product
 
-Try the [independent fictional-data pilot](https://github.com/alexeysalikhov1987-del/open-maritime-sms-studio/issues/1) using the latest **Code → Download ZIP** of the main branch. We welcome reproducible failures and honest feedback: which steps worked, what took time, and what would make this worth using. See the [product roadmap](docs/product-roadmap.md) and [contribution guidance](CONTRIBUTING.md).
+Try the [independent fictional-data pilot](https://github.com/alexeysalikhov1987-del/open-maritime-sms-studio/issues/1) using the exact tested ZIP linked in that issue (not the moving main branch). We welcome reproducible failures and honest feedback: which steps worked, what took time, and what would make this worth using. See the [product roadmap](docs/product-roadmap.md) and [contribution guidance](CONTRIBUTING.md).
 
 ## Safety, privacy and contributions
 
